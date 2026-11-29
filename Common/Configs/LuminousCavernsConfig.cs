@@ -7,11 +7,11 @@ namespace Primordium.Common.Configs
 	{
 		public override ConfigScope Mode => ConfigScope.ServerSide;
 
-		public BiomeSizeSettings Small = new(1, 1, 200, 400, 150, 205);
+		public BiomeSizeSettings Small = new(1, 1, 300, 500, 175, 225);
 
-		public BiomeSizeSettings Medium = new(1, 2, 250, 450, 175, 230);
+		public BiomeSizeSettings Medium = new(1, 1, 350, 550, 200, 260);
 
-		public BiomeSizeSettings Large = new(2, 3, 350, 500, 200, 275);
+		public BiomeSizeSettings Large = new(1, 1, 450, 620, 225, 285);
 	}
 
 	public class BiomeSizeSettings
