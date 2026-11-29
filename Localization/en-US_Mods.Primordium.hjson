@@ -74,6 +74,11 @@ Items: {
 		Tooltip: Its fins still glow faintly
 	}
 
+	Lumenfly: {
+		DisplayName: Lumenfly
+		Tooltip: Its light draws fish
+	}
+
 	LuminescencePotion: {
 		DisplayName: Luminescence Potion
 		Tooltip:
@@ -88,6 +93,11 @@ NPCs: {
 	GloomJelly: {
 		DisplayName: Gloom Jelly
 		Bestiary: A slow drifter found only in the Luminous Caverns. It brightens, then lets off a short electric pulse.
+	}
+
+	Lumenfly: {
+		DisplayName: Lumenfly
+		Bestiary: A small glowing fly found only in the Luminous Caverns. It can be caught and used as bait.
 	}
 
 	CyberZombie: {
