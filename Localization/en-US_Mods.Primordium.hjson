@@ -100,6 +100,11 @@ NPCs: {
 		Bestiary: A small glowing fly found only in the Luminous Caverns. It can be caught and used as bait.
 	}
 
+	LuminousSkeleton: {
+		DisplayName: Luminous Skeleton
+		Bestiary: A skeleton lit from within, found only in the Luminous Caverns.
+	}
+
 	CyberZombie: {
 		DisplayName: Cyber-Zombie
 		Bestiary: A corpse rebuilt with crude metal. Its eye fires a weak laser.
