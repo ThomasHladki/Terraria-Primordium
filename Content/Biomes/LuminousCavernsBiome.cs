@@ -19,6 +19,8 @@ namespace Primordium.Content.Biomes
 
 		public override ModUndergroundBackgroundStyle UndergroundBackgroundStyle => ModContent.GetInstance<LuminousCavernsBackgroundStyle>();
 
+		public override ModWaterStyle WaterStyle => ModContent.GetInstance<LuminousWaterStyle>();
+
 		public override int BiomeTorchItemType => ModContent.ItemType<LumenTorch>();
 
 		public override string BestiaryIcon => "Primordium/Assets/Biomes/LuminousCavernsBiome_Icon";
