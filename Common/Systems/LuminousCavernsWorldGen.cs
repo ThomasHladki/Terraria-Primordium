@@ -78,8 +78,10 @@ namespace Primordium.Common.Systems
 
 		public override void OnWorldLoad() {
 			// Gem passes run both before and after this biome. A cavern that was saved with those tiles loses them on load.
+			// Mud is replaced the same way, so a cavern saved before that change loses it on the next load.
 			foreach (Rectangle bounds in Locate()) {
 				StripVanillaGemsTouchingBiome(bounds);
+				ReplaceMudTouchingBiome(bounds);
 			}
 
 			// Frames are saved with the world. Reframe moss, then the lumenstone against it, so a saved edge frame does not stay on the join.
@@ -365,7 +367,7 @@ namespace Primordium.Common.Systems
 		}
 
 		// Dungeon, shimmer, and the temple reject the spot. Cabins and chests are props and do not.
-		// Mud, sand, ice, mushroom grass, and a little evil stone are allowed as stray patches.
+		// Sand, ice, and a little evil stone may overlap the site. Mud is replaced once the cavern is placed.
 		private static bool ScanTiles(Rectangle area, SpotCheck check) {
 			int softLimit = area.Width * area.Height / 100;
 			int soft = 0;
@@ -542,9 +544,10 @@ namespace Primordium.Common.Systems
 
 					Tile tile = Main.tile[x, y];
 					bool gemOre = tile.HasTile && IsVanillaGemOre(tile.TileType);
-					if (tile.HasTile && (gemOre || tile.TileType is TileID.Stone or TileID.Dirt or TileID.ClayBlock or TileID.Silt)) {
+					bool mud = tile.HasTile && IsMud(tile.TileType);
+					if (tile.HasTile && (gemOre || mud || tile.TileType is TileID.Stone or TileID.Dirt or TileID.ClayBlock or TileID.Silt)) {
 						tile.TileType = lumenstone;
-						if (gemOre) {
+						if (gemOre || mud) {
 							tile.TileFrameX = 0;
 							tile.TileFrameY = 0;
 						}
@@ -863,6 +866,48 @@ namespace Primordium.Common.Systems
 				// Grass framing picks moss only on faces open to air. Without this, every block stays on the outlined frame.
 				WorldGen.RangeFrame(b.Left - 1, b.Top - 1, b.Right + 1, b.Bottom + 1);
 			}
+		}
+
+		private static bool IsMud(int type) {
+			return type is TileID.Mud or TileID.JungleGrass or TileID.MushroomGrass;
+		}
+
+		// Saved worlds only have the bounding box. Grow inward from luminous tiles so jungle mud outside the cavern stays.
+		private static void ReplaceMudTouchingBiome(Rectangle bounds) {
+			if (bounds.Width <= 0 || bounds.Height <= 0)
+				return;
+
+			ushort lumenstone = (ushort)ModContent.TileType<Lumenstone>();
+			int moss = ModContent.TileType<LuminousMoss>();
+			ushort lumenWall = (ushort)ModContent.WallType<LumenstoneWallUnsafe>();
+			int limit = bounds.Width + bounds.Height;
+			bool changed = false;
+			for (int pass = 0; pass < limit; pass++) {
+				bool step = false;
+				for (int x = bounds.Left; x < bounds.Right; x++) {
+					for (int y = bounds.Top; y < bounds.Bottom; y++) {
+						if (!WorldGen.InWorld(x, y, 1))
+							continue;
+
+						Tile tile = Main.tile[x, y];
+						if (!tile.HasTile || !IsMud(tile.TileType) || !TouchesLuminous(x, y, lumenstone, moss, lumenWall))
+							continue;
+
+						tile.TileType = lumenstone;
+						tile.TileFrameX = 0;
+						tile.TileFrameY = 0;
+						step = true;
+					}
+				}
+
+				if (!step)
+					break;
+
+				changed = true;
+			}
+
+			if (changed)
+				WorldGen.RangeFrame(bounds.Left - 1, bounds.Top - 1, bounds.Right + 1, bounds.Bottom + 1);
 		}
 
 		private static bool IsVanillaGemOre(int type) {

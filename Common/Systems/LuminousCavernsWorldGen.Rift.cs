@@ -189,7 +189,7 @@ namespace Primordium.Common.Systems
 				return false;
 			}
 
-			Rectangle clearing = new(floorLeft, floorY - DormantRift.AirHeight, DormantRift.FloorWidth, DormantRift.AirHeight + 3);
+			Rectangle clearing = new(floorLeft, floorY - DormantRift.AirHeight, DormantRift.FloorWidth, DormantRift.AirHeight + DormantRift.FloorWidth / 2 + 3);
 			WorldGen.RangeFrame(clearing.Left - 2, clearing.Top - 2, clearing.Right + 2, clearing.Bottom + 2);
 			GenVars.structures.AddProtectedStructure(new Rectangle(originX - 2, originY - 2, DormantRift.Width + 4, DormantRift.Height + 4));
 			if (Main.netMode == NetmodeID.Server)
@@ -293,27 +293,29 @@ namespace Primordium.Common.Systems
 			int shards = ModContent.TileType<LumenShards>();
 
 			for (int x = floorLeft; x <= right; x++) {
+				int surface = PlatformSurface(x, floorLeft, floorY, originX);
 				int air = ColumnAir(x, floorLeft);
 				for (int dy = 1; dy <= air; dy++)
-					Empty(Main.tile[x, floorY - dy], wall);
+					Empty(Main.tile[x, surface - dy], wall);
+				for (int y = floorY; y < surface; y++)
+					Empty(Main.tile[x, y], wall);
 
-				Tile floor = Main.tile[x, floorY];
-				floor.HasTile = true;
-				floor.TileType = stone;
-				floor.TileFrameX = 0;
-				floor.TileFrameY = 0;
-				floor.Slope = SlopeType.Solid;
-				floor.IsHalfBlock = false;
-				floor.LiquidAmount = 0;
-				Tile below = Main.tile[x, floorY + 1];
-				if (!below.HasTile || below.TileType == moss || IsVanillaGemOre(below.TileType) || below.TileType == TileID.ExposedGems) {
-					below.HasTile = true;
-					below.TileType = stone;
-					below.TileFrameX = 0;
-					below.TileFrameY = 0;
-					below.Slope = SlopeType.Solid;
-					below.IsHalfBlock = false;
-					below.LiquidAmount = 0;
+				int depth = PlatformDepth(x, floorLeft);
+				for (int y = surface; y <= surface + depth; y++) {
+					if (!WorldGen.InWorld(x, y, 5))
+						continue;
+
+					Tile tile = Main.tile[x, y];
+					if (BlocksPlacement(tile))
+						continue;
+
+					tile.HasTile = true;
+					tile.TileType = stone;
+					tile.TileFrameX = 0;
+					tile.TileFrameY = 0;
+					tile.Slope = SlopeType.Solid;
+					tile.IsHalfBlock = false;
+					tile.LiquidAmount = 0;
 				}
 			}
 
@@ -321,16 +323,35 @@ namespace Primordium.Common.Systems
 			OpenTunnel(area, right, floorY, 1, stone, wall);
 
 			for (int x = floorLeft + 2; x <= right - 2; x++) {
+				int surface = PlatformSurface(x, floorLeft, floorY, originX);
 				bool besidePortal = x >= originX - 2 && x < originX + DormantRift.Width + 2;
 				if (besidePortal || !WorldGen.genRand.NextBool(3))
 					continue;
 
-				Main.tile[x, floorY].TileType = moss;
-				if (WorldGen.genRand.NextBool(4) && !Main.tile[x, floorY - 1].HasTile)
-					WorldGen.PlaceTile(x, floorY - 1, blossom, mute: true, style: WorldGen.genRand.Next(3));
-				else if (WorldGen.genRand.NextBool(5) && !Main.tile[x, floorY - 1].HasTile)
-					WorldGen.PlaceObject(x, floorY - 1, shards, mute: true);
+				Main.tile[x, surface].TileType = moss;
+				if (WorldGen.genRand.NextBool(4) && !Main.tile[x, surface - 1].HasTile)
+					WorldGen.PlaceTile(x, surface - 1, blossom, mute: true, style: WorldGen.genRand.Next(3));
+				else if (WorldGen.genRand.NextBool(5) && !Main.tile[x, surface - 1].HasTile)
+					WorldGen.PlaceObject(x, surface - 1, shards, mute: true);
 			}
+		}
+
+		private static int PlatformSurface(int x, int floorLeft, int floorY, int originX) {
+			if (x >= originX && x < originX + DormantRift.Width)
+				return floorY;
+
+			int bump = (int)Math.Round(Math.Sin((x - floorLeft) * 0.65) * 0.9);
+			return floorY - Math.Clamp(bump, -1, 1);
+		}
+
+		private static int PlatformDepth(int x, int floorLeft) {
+			int center = floorLeft + DormantRift.FloorWidth / 2;
+			double radius = DormantRift.FloorWidth / 2.0;
+			double nx = (x + 0.5 - center) / radius;
+			if (nx * nx > 1)
+				return 0;
+
+			return (int)Math.Round(radius * Math.Sqrt(1 - nx * nx));
 		}
 
 		private static void OpenTunnel(BiomeArea area, int startX, int floorY, int direction, ushort stone, ushort wall) {
