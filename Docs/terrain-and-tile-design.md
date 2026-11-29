@@ -141,3 +141,24 @@ Newly placed tiles and tiles loaded from a save are different tests. A clean com
 ## Cost and other mods
 
 Use the vanilla framer when it can express the join. Do not add a `PostDraw` seam, a global frame detour, or an IL hook for a merge miss. Do not rescan the world every tick, reload textures per frame, or grow plants without a length cap. Leave other mods' tiles alone except for a merge you have shown you need.
+
+## Underground backgrounds
+
+`Main.DrawBackground` in `C:\TerrariaAssets\Decompiled\tModLoader\Main\Terraria.Main.decompiled.cs` draws these sheets. There is no separate background renderer in this mod. `LuminousCavernsBackgroundStyle.FillTextureArray` only fills slots 0 through 3.
+
+| Slot | What it is | How the repeat is chosen |
+| --- | --- | --- |
+| 0 | Top transition, 16px tall | `TextureAssets.Background[slot].Width() - 32` |
+| 1 | Upper underground layer, 96px tall | `Width() - 32` |
+| 2 | Rock-layer transition, 16px tall | `num6 = 128`, hardcoded |
+| 3 | Cavern layer, 96px tall | the same hardcoded 128 |
+
+The installed decompile sets that 128 at the close-layer block (around line 51395) and does not set it again before the cavern loop. Each tile samples `new Rectangle(16 * n + shift + 16, ...)`. `shift` is a rounded 16-pixel remainder, and a result of -8 is forced to 8. The tile that starts at x=128 is therefore drawn immediately after the tile that ends on column 127. On a 160-wide sheet whose last 32 pixels equal its first 32, that join is column 127 against column 0, and the following tile continues from column 16. Both the width-minus-32 path and the hardcoded path then repeat every 128.
+
+A 192-wide sheet is not rejected. Its far layers repeat every 160, which matched the old Luminous Caverns art. Its close layers still repeat every 128, and that cut landed on column 143 against column 16. That pair was about 10 levels apart. The designed 160-pixel wrap was about 1.2. The seam moved with the camera because `shift` changes as the screen scrolls, so the bad cut slides across the view.
+
+The rebuilt sheets are 160x16 and 160x96. Thirty-two columns were removed from the old 160-pixel unique period at the quietest join (column 97 of that period, delta 1.167), the remaining 128 columns wrap, and the first 32 are copied onto the end. Transitions are the top 16 rows of the matching layer. Nothing was scaled. The 192-wide originals are in `C:\TerrariaAssets\Backups\luminous-caverns-backgrounds\`.
+
+`Tools/sprites/backgrounds.py` is the packer. `underground_background` in `Tools/sprites/categories.json` sends one canonical scene through that packer instead of the inventory crop. The review page shows every set on its own, tiles it with this sampling, scrolls it, and approves or rejects the four files together. Rebuilding overlap from an edited layer also rewrites both transitions. An approved set is not rebuilt unless someone revises it first.
+
+Check the repeating core. Do not require the first and last columns of the whole 160-pixel file to match. A low colour delta only means the join is numerically quiet. The scrolling preview is still required, because a valid repeat can look like a stamp. Do not disable `caveParallax` to hide a join.
