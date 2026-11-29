@@ -74,15 +74,33 @@ namespace Primordium.Common.Systems
 		}
 
 		public override void OnWorldLoad() {
-			// Frames are saved with the world. Reframe moss so a side against a block drops its moss.
+			// Frames are saved with the world. Reframe moss, then the lumenstone against it, so a saved edge frame does not stay on the join.
 			int moss = ModContent.TileType<LuminousMoss>();
+			int lumenstone = ModContent.TileType<Lumenstone>();
 			for (int x = 0; x < Main.maxTilesX; x++) {
 				for (int y = 0; y < Main.maxTilesY; y++) {
 					Tile tile = Main.tile[x, y];
-					if (tile.HasTile && tile.TileType == moss) {
-						WorldGen.TileFrame(x, y, resetFrame: true, noBreak: true);
+					if (!tile.HasTile || tile.TileType != moss) {
+						continue;
 					}
+
+					WorldGen.TileFrame(x, y, resetFrame: true, noBreak: true);
+					ReframeIf(x, y - 1, lumenstone);
+					ReframeIf(x, y + 1, lumenstone);
+					ReframeIf(x - 1, y, lumenstone);
+					ReframeIf(x + 1, y, lumenstone);
 				}
+			}
+		}
+
+		private static void ReframeIf(int x, int y, int type) {
+			if (!WorldGen.InWorld(x, y)) {
+				return;
+			}
+
+			Tile tile = Main.tile[x, y];
+			if (tile.HasTile && tile.TileType == type) {
+				WorldGen.TileFrame(x, y, resetFrame: true, noBreak: true);
 			}
 		}
 
