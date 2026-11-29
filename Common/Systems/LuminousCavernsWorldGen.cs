@@ -74,6 +74,11 @@ namespace Primordium.Common.Systems
 		}
 
 		public override void OnWorldLoad() {
+			// Gem passes run both before and after this biome. A cavern that was saved with those tiles loses them on load.
+			foreach (Rectangle bounds in Locate()) {
+				StripVanillaGemsTouchingBiome(bounds);
+			}
+
 			// Frames are saved with the world. Reframe moss, then the lumenstone against it, so a saved edge frame does not stay on the join.
 			int moss = ModContent.TileType<LuminousMoss>();
 			int lumenstone = ModContent.TileType<Lumenstone>();
@@ -527,8 +532,13 @@ namespace Primordium.Common.Systems
 					}
 
 					Tile tile = Main.tile[x, y];
-					if (tile.HasTile && tile.TileType is TileID.Stone or TileID.Dirt or TileID.ClayBlock or TileID.Silt) {
+					bool gemOre = tile.HasTile && IsVanillaGemOre(tile.TileType);
+					if (tile.HasTile && (gemOre || tile.TileType is TileID.Stone or TileID.Dirt or TileID.ClayBlock or TileID.Silt)) {
 						tile.TileType = lumenstone;
+						if (gemOre) {
+							tile.TileFrameX = 0;
+							tile.TileFrameY = 0;
+						}
 					}
 
 					// Irregular patches, not sine bands, so the wall doesn't read as a repeating stamp.
@@ -785,10 +795,13 @@ namespace Primordium.Common.Systems
 			int blossom = ModContent.TileType<Lumenblossom>();
 			int shards = ModContent.TileType<LumenShards>();
 
+			ushort lumenWall = (ushort)ModContent.WallType<LumenstoneWallUnsafe>();
 			for (int n = 0; n < Areas.Count; n++) {
 				progress.Set(n / (double)Areas.Count);
 				BiomeArea area = Areas[n];
 				Rectangle b = area.Bounds;
+				// Gem Caves and Random Gems run after the cavern is carved and will place into its open air.
+				StripVanillaGems(area, (ushort)lumenstone, lumenWall);
 
 				for (int x = b.Left; x < b.Right; x++) {
 					for (int y = b.Top; y < b.Bottom; y++) {
@@ -841,6 +854,99 @@ namespace Primordium.Common.Systems
 				// Grass framing picks moss only on faces open to air. Without this, every block stays on the outlined frame.
 				WorldGen.RangeFrame(b.Left - 1, b.Top - 1, b.Right + 1, b.Bottom + 1);
 			}
+		}
+
+		private static bool IsVanillaGemOre(int type) {
+			return type == TileID.Amethyst || type == TileID.Topaz || type == TileID.Sapphire
+				|| type == TileID.Emerald || type == TileID.Ruby || type == TileID.Diamond;
+		}
+
+		private static bool IsVanillaGemWall(int type) {
+			return type == WallID.AmethystUnsafe || type == WallID.TopazUnsafe || type == WallID.SapphireUnsafe
+				|| type == WallID.EmeraldUnsafe || type == WallID.RubyUnsafe || type == WallID.DiamondUnsafe;
+		}
+
+		private static void StripVanillaGems(BiomeArea area, ushort lumenstone, ushort lumenWall) {
+			Rectangle bounds = area.Bounds;
+			for (int x = bounds.Left; x < bounds.Right; x++) {
+				for (int y = bounds.Top; y < bounds.Bottom; y++) {
+					if (area.Contains(x, y))
+						ClearVanillaGem(Main.tile[x, y], lumenstone, lumenWall);
+				}
+			}
+		}
+
+		// Saved worlds only have the bounding box. Grow inward from luminous tiles so a gem vein outside the cavern is left alone.
+		private static void StripVanillaGemsTouchingBiome(Rectangle bounds) {
+			if (bounds.Width <= 0 || bounds.Height <= 0)
+				return;
+
+			ushort lumenstone = (ushort)ModContent.TileType<Lumenstone>();
+			int moss = ModContent.TileType<LuminousMoss>();
+			ushort lumenWall = (ushort)ModContent.WallType<LumenstoneWallUnsafe>();
+			int limit = bounds.Width + bounds.Height;
+			for (int pass = 0; pass < limit; pass++) {
+				bool changed = false;
+				for (int x = bounds.Left; x < bounds.Right; x++) {
+					for (int y = bounds.Top; y < bounds.Bottom; y++) {
+						if (!WorldGen.InWorld(x, y, 1))
+							continue;
+
+						Tile tile = Main.tile[x, y];
+						bool gemTile = tile.HasTile && (IsVanillaGemOre(tile.TileType) || tile.TileType == TileID.ExposedGems);
+						bool gemWall = IsVanillaGemWall(tile.WallType);
+						if ((!gemTile && !gemWall) || !TouchesLuminous(x, y, lumenstone, moss, lumenWall))
+							continue;
+
+						ClearVanillaGem(tile, lumenstone, lumenWall);
+						changed = true;
+					}
+				}
+
+				if (!changed)
+					break;
+			}
+
+			WorldGen.RangeFrame(bounds.Left - 1, bounds.Top - 1, bounds.Right + 1, bounds.Bottom + 1);
+		}
+
+		private static bool TouchesLuminous(int x, int y, int lumenstone, int moss, ushort lumenWall) {
+			if (SharesLuminous(Main.tile[x, y], lumenstone, moss, lumenWall))
+				return true;
+
+			return SharesLuminous(Main.tile[x - 1, y], lumenstone, moss, lumenWall)
+				|| SharesLuminous(Main.tile[x + 1, y], lumenstone, moss, lumenWall)
+				|| SharesLuminous(Main.tile[x, y - 1], lumenstone, moss, lumenWall)
+				|| SharesLuminous(Main.tile[x, y + 1], lumenstone, moss, lumenWall);
+		}
+
+		private static bool SharesLuminous(Tile tile, int lumenstone, int moss, ushort lumenWall) {
+			return tile.WallType == lumenWall || (tile.HasTile && (tile.TileType == lumenstone || tile.TileType == moss));
+		}
+
+		private static void ClearVanillaGem(Tile tile, ushort lumenstone, ushort lumenWall) {
+			if (IsVanillaGemWall(tile.WallType))
+				tile.WallType = lumenWall;
+
+			if (!tile.HasTile)
+				return;
+
+			if (IsVanillaGemOre(tile.TileType)) {
+				tile.TileType = lumenstone;
+				tile.TileFrameX = 0;
+				tile.TileFrameY = 0;
+				return;
+			}
+
+			if (tile.TileType != TileID.ExposedGems)
+				return;
+
+			tile.HasTile = false;
+			tile.TileType = 0;
+			tile.TileFrameX = 0;
+			tile.TileFrameY = 0;
+			tile.Slope = SlopeType.Solid;
+			tile.IsHalfBlock = false;
 		}
 
 		private static bool IsOpenAir(int x, int y) {
