@@ -162,3 +162,19 @@ The rebuilt sheets are 160x16 and 160x96. Thirty-two columns were removed from t
 `Tools/sprites/backgrounds.py` is the packer. `underground_background` in `Tools/sprites/categories.json` sends one canonical scene through that packer instead of the inventory crop. The review page shows every set on its own, tiles it with this sampling, scrolls it, and approves or rejects the four files together. Rebuilding overlap from an edited layer also rewrites both transitions. An approved set is not rebuilt unless someone revises it first.
 
 Check the repeating core. Do not require the first and last columns of the whole 160-pixel file to match. A low colour delta only means the join is numerically quiet. The scrolling preview is still required, because a valid repeat can look like a stamp. Do not disable `caveParallax` to hide a join.
+
+## Dormant Rift
+
+The Dormant Rift is the Luminous Caverns landmark, not a terrain tile. It does not use `tileStone`, moss framing, or an inventory item.
+
+| Piece | Path |
+| --- | --- |
+| Multitile | `Content/Tiles/LuminousCaverns/DormantRift.cs` |
+| Placement, clearing, and saved coordinates | `Common/Systems/LuminousCavernsWorldGen.Rift.cs` |
+| Test command | `/luminous rift` in `Common/Commands/LuminousCavernsCommand.cs` |
+
+The sheet is 12 tiles wide and 14 tall. Each cell is 16 pixels. The game skips 2 pixels between cells, so the installed texture is 214 by 250, but those gutters are filled from the neighbouring stone. The file reads as one solid arch. Review art is the continuous 192 by 224 design. Packing fills the gutters after approval and shifts the art down until the lowest stone pixel sits on the bottom row, so the pillars rest on the floor. Do not draw the tiles as separate sprites.
+
+The object is frame-important and non-solid. `TileFrame` returns false so the furniture anchor check cannot delete it when the floor is mined. `CanKillTile`, `KillTile`, `CanExplode`, `CanReplace`, and `Slope` refuse picks, explosions, block swap, and hammers. Actuators are cleared from `HitWire` and `NearbyEffects`. There is no placeable item.
+
+World generation places one portal per cavern after Final Cleanup, near the centre of that cavern's mask, in a 36-tile lumenstone floor under an irregular 22-tile opening. The coordinates are stored with the biome bounds. `/luminous rift` runs the same placement in a world that already has the cavern and will not add a second portal. It does not run on world load.

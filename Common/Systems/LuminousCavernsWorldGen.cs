@@ -15,7 +15,7 @@ using Terraria.WorldBuilding;
 
 namespace Primordium.Common.Systems
 {
-	public class LuminousCavernsWorldGen : ModSystem
+	public partial class LuminousCavernsWorldGen : ModSystem
 	{
 		private const int StructurePadding = 12;
 		private const int PlacementAttempts = 500;
@@ -28,6 +28,7 @@ namespace Primordium.Common.Systems
 		private const int MinimumHeight = 30;
 		private static readonly List<BiomeArea> Areas = new();
 		private static readonly List<Rectangle> SavedBounds = new();
+		private static readonly List<DormantRiftLocation> SavedRifts = new();
 		private static List<Rectangle> discovered;
 
 		private enum SpotCheck
@@ -70,6 +71,8 @@ namespace Primordium.Common.Systems
 			int cleanupIndex = tasks.FindIndex(pass => pass.Name == "Final Cleanup");
 			if (cleanupIndex >= 0) {
 				tasks.Insert(cleanupIndex, new PassLegacy("Primordium: Luminous Caverns Growth", Decorate, 30));
+				// Final Cleanup shifts right by one. The rift pass follows it so later vanilla cleanup cannot bury the portal.
+				tasks.Insert(cleanupIndex + 2, new PassLegacy("Primordium: Dormant Rift", PlaceRifts, 40));
 			}
 		}
 
@@ -137,10 +140,12 @@ namespace Primordium.Common.Systems
 			tag["luminousY"] = y;
 			tag["luminousWidth"] = width;
 			tag["luminousHeight"] = height;
+			SaveRifts(tag);
 		}
 
 		public override void LoadWorldData(TagCompound tag) {
 			SavedBounds.Clear();
+			SavedRifts.Clear();
 			discovered = null;
 			int[] x = tag.GetIntArray("luminousX");
 			int[] y = tag.GetIntArray("luminousY");
@@ -152,11 +157,14 @@ namespace Primordium.Common.Systems
 					SavedBounds.Add(new Rectangle(x[i], y[i], width[i], height[i]));
 				}
 			}
+
+			LoadRifts(tag);
 		}
 
 		public override void OnWorldUnload() {
 			Areas.Clear();
 			SavedBounds.Clear();
+			SavedRifts.Clear();
 			discovered = null;
 		}
 
@@ -173,6 +181,7 @@ namespace Primordium.Common.Systems
 			progress.Message = Language.GetTextValue("Mods.Primordium.WorldGen.LuminousCaverns");
 			Areas.Clear();
 			SavedBounds.Clear();
+			SavedRifts.Clear();
 			discovered = null;
 
 			BiomeSizeSettings size = PickSize();

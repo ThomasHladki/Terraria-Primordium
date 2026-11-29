@@ -133,20 +133,29 @@ Tiles: {
 	Glowvine.MapEntry: Glowvine
 	Lumenblossom.MapEntry: Lumenblossom
 	LumenShards.MapEntry: Lumen Shards
+
+	DormantRift: {
+		MapEntry: Dormant Rift
+		Dormant: It seems dormant for now...
+	}
 }
 
 Commands: {
 	Luminous: {
 		Description: Teleport to a Luminous Caverns biome
-		Usage: This world has {0} Luminous Caverns. Use /luminous, or /luminous 2 to pick one
+		Usage: This world has {0} Luminous Caverns. Use /luminous, /luminous 2, or /luminous rift to place the test portal
 		None: This world has no Luminous Caverns.
 		Arrived: Teleported to Luminous Caverns ({0} of {1}).
+		RiftPlaced: Placed the Dormant Rift in Luminous Caverns {0}.
+		RiftExists: This cavern already has a Dormant Rift.
+		RiftClient: Place the Dormant Rift from single player. A multiplayer client cannot edit the world.
 	}
 }
 
 WorldGen: {
 	LuminousCaverns: Carving luminous caverns
 	LuminousCavernsGrowth: Growing luminous moss
+	DormantRift: Raising the dormant rift
 }
 
 Configs: {
