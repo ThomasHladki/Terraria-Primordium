@@ -79,6 +79,11 @@ Items: {
 		Tooltip: Its light draws fish
 	}
 
+	StardropSnail: {
+		DisplayName: Strange Glow Snail
+		Tooltip: A crystalline shell that glows faintly
+	}
+
 	LuminescencePotion: {
 		DisplayName: Luminescence Potion
 		Tooltip:
@@ -98,6 +103,11 @@ NPCs: {
 	Lumenfly: {
 		DisplayName: Lumenfly
 		Bestiary: A small glowing fly found only in the Luminous Caverns. It can be caught and used as bait.
+	}
+
+	StardropSnail: {
+		DisplayName: Darklight Snail
+		Bestiary: A strange snail from the Luminous Caverns. Its spiral shell sheds a faint light.
 	}
 
 	LuminousSkeleton: {
