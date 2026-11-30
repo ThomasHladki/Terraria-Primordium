@@ -82,10 +82,14 @@ namespace Primordium.Common.Systems
 			foreach (Rectangle bounds in Locate()) {
 				StripVanillaGemsTouchingBiome(bounds);
 				ReplaceMudTouchingBiome(bounds);
+				StripClutterTouchingBiome(bounds);
 			}
 
 			foreach (DormantRiftLocation rift in SavedRifts) {
-				MossPlatformEdges(rift.Clearing.X, rift.Origin.Y + rift.Height);
+				int floorLeft = rift.Clearing.X;
+				int floorY = rift.Origin.Y + rift.Height;
+				TrimPlatformSpurs(floorLeft, floorY);
+				MossPlatformEdges(floorLeft, floorY);
 			}
 
 			// Frames are saved with the world. Reframe moss, then the lumenstone against it, so a saved edge frame does not stay on the join.
@@ -522,6 +526,7 @@ namespace Primordium.Common.Systems
 			DrainLiquids(area);
 			FillPools(area);
 			FrameWalls(area);
+			StripClutter(area);
 			return area;
 		}
 
@@ -892,6 +897,57 @@ namespace Primordium.Common.Systems
 				// Grass framing picks moss only on faces open to air. Without this, every block stays on the outlined frame.
 				WorldGen.RangeFrame(b.Left - 1, b.Top - 1, b.Right + 1, b.Bottom + 1);
 			}
+		}
+
+		private static void StripClutter(BiomeArea area) {
+			Rectangle bounds = area.Bounds;
+			for (int x = bounds.Left; x < bounds.Right; x++) {
+				for (int y = bounds.Top; y < bounds.Bottom; y++) {
+					if (!area.Contains(x, y))
+						continue;
+
+					Tile tile = Main.tile[x, y];
+					if (tile.HasTile && IsBiomeClutter(tile.TileType))
+						WorldGen.KillTile(x, y, noItem: true);
+				}
+			}
+		}
+
+		private static void StripClutterTouchingBiome(Rectangle bounds) {
+			if (bounds.Width <= 0 || bounds.Height <= 0)
+				return;
+
+			ushort lumenstone = (ushort)ModContent.TileType<Lumenstone>();
+			int moss = ModContent.TileType<LuminousMoss>();
+			ushort lumenWall = (ushort)ModContent.WallType<LumenstoneWallUnsafe>();
+			bool generating = WorldGen.gen;
+			WorldGen.gen = true;
+			bool changed = false;
+			for (int x = bounds.Left; x < bounds.Right; x++) {
+				for (int y = bounds.Top; y < bounds.Bottom; y++) {
+					if (!WorldGen.InWorld(x, y, 1))
+						continue;
+
+					Tile tile = Main.tile[x, y];
+					if (!tile.HasTile || !IsBiomeClutter(tile.TileType) || !TouchesLuminous(x, y, lumenstone, moss, lumenWall))
+						continue;
+
+					WorldGen.KillTile(x, y, noItem: true);
+					changed = true;
+				}
+			}
+
+			WorldGen.gen = generating;
+			if (changed)
+				WorldGen.RangeFrame(bounds.Left - 1, bounds.Top - 1, bounds.Right + 1, bounds.Bottom + 1);
+		}
+
+		private static bool IsBiomeClutter(int type) {
+			return type == TileID.Cobweb || type == TileID.Pots || type == TileID.Statues
+				|| type == TileID.Containers || type == TileID.Containers2
+				|| type == TileID.FakeContainers || type == TileID.FakeContainers2
+				|| type == TileID.Traps || type == TileID.PressurePlates || type == TileID.Boulder
+				|| type == TileID.Explosives || type == TileID.Spikes || type == TileID.WoodenSpikes;
 		}
 
 		private static bool IsMud(int type) {

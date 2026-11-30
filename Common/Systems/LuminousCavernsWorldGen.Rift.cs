@@ -92,6 +92,7 @@ namespace Primordium.Common.Systems
 
 			for (int i = 0; i < Areas.Count; i++) {
 				progress.Set((i + 1) / (double)Areas.Count);
+				StripClutter(Areas[i]);
 				if (!TryPlace(Areas[i], i, out DormantRiftLocation rift, out string reason)) {
 					Mod.Logger.Warn($"Dormant Rift: luminous cavern {i + 1} has no portal. {reason}");
 					continue;
@@ -321,8 +322,6 @@ namespace Primordium.Common.Systems
 				}
 			}
 
-			OpenTunnel(area, floorLeft, floorY, -1, stone, wall);
-			OpenTunnel(area, right, floorY, 1, stone, wall);
 			MossPlatformEdges(floorLeft, floorY);
 
 			for (int x = floorLeft + 2; x <= right - 2; x++) {
@@ -387,41 +386,52 @@ namespace Primordium.Common.Systems
 			return (int)Math.Round(radius * Math.Sqrt(1 - nx * nx));
 		}
 
-		private static void OpenTunnel(BiomeArea area, int startX, int floorY, int direction, ushort stone, ushort wall) {
+		private static void TrimPlatformSpurs(int floorLeft, int floorY) {
+			int right = floorLeft + DormantRift.FloorWidth - 1;
+			TrimSpur(floorLeft, floorY, -1);
+			TrimSpur(right, floorY, 1);
+		}
+
+		private static void TrimSpur(int startX, int floorY, int direction) {
+			ushort stone = (ushort)ModContent.TileType<Lumenstone>();
+			ushort moss = (ushort)ModContent.TileType<LuminousMoss>();
 			int x = startX;
-			for (int step = 0; step < 18; step++) {
+			for (int step = 0; step < 24; step++) {
 				x += direction;
-				if (!WorldGen.InWorld(x, floorY, 8))
+				if (!WorldGen.InWorld(x, floorY, 4))
 					break;
-
-				bool open = true;
-				for (int dy = 1; dy <= 4; dy++) {
-					if (Main.tile[x, floorY - dy].HasTile)
-						open = false;
-				}
-
-				if (open && step > 3)
-					break;
-
-				if (BlocksPlacement(Main.tile[x, floorY]) || BlocksPlacement(Main.tile[x, floorY - 1]))
-					break;
-
-				for (int dy = 1; dy <= 4; dy++)
-					Empty(Main.tile[x, floorY - dy], wall);
 
 				Tile floor = Main.tile[x, floorY];
-				if (!floor.HasTile || floor.TileType == ModContent.TileType<LuminousMoss>() || IsVanillaGemOre(floor.TileType)) {
-					floor.HasTile = true;
-					floor.TileType = stone;
-					floor.TileFrameX = 0;
-					floor.TileFrameY = 0;
-					floor.Slope = SlopeType.Solid;
-					floor.IsHalfBlock = false;
+				if (!floor.HasTile || (floor.TileType != stone && floor.TileType != moss))
+					break;
+
+				Tile below = Main.tile[x, floorY + 1];
+				if (below.HasTile && Main.tileSolid[below.TileType])
+					break;
+
+				bool openAbove = true;
+				for (int dy = 1; dy <= 3; dy++) {
+					if (Main.tile[x, floorY - dy].HasTile && !Main.tileCut[Main.tile[x, floorY - dy].TileType])
+						openAbove = false;
 				}
 
-				floor.LiquidAmount = 0;
-				if (!area.Contains(x, floorY) && step > 8)
+				if (!openAbove)
 					break;
+
+				for (int dy = 1; dy <= 3; dy++) {
+					Tile above = Main.tile[x, floorY - dy];
+					if (above.HasTile && Main.tileCut[above.TileType]) {
+						above.HasTile = false;
+						above.TileType = 0;
+					}
+				}
+
+				floor.HasTile = false;
+				floor.TileType = 0;
+				floor.TileFrameX = 0;
+				floor.TileFrameY = 0;
+				floor.Slope = SlopeType.Solid;
+				floor.IsHalfBlock = false;
 			}
 		}
 
