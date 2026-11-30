@@ -13,12 +13,6 @@ namespace Primordium.Content.Biomes
 
 		public override int GetDropletGore() => ModContent.GoreType<LuminousWaterDroplet>();
 
-		public override void LightColorMultiplier(ref float r, ref float g, ref float b) {
-			r = 0.75f;
-			g = 0.72f;
-			b = 1.25f;
-		}
-
 		public override Color BiomeHairColor() => new Color(140, 120, 255);
 	}
 

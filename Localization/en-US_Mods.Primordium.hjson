@@ -137,6 +137,8 @@ Tiles: {
 	LuminousMoss.MapEntry: Luminous Moss
 	Glowvine.MapEntry: Glowvine
 	Lumenblossom.MapEntry: Lumenblossom
+	Lumenfoliage.MapEntry: Lumenfoliage
+	LumenGrass.MapEntry: Lumen Grass
 	LumenShards.MapEntry: Lumen Shards
 
 	DormantRift: {

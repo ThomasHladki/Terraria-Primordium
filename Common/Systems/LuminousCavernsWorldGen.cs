@@ -84,6 +84,10 @@ namespace Primordium.Common.Systems
 				ReplaceMudTouchingBiome(bounds);
 			}
 
+			foreach (DormantRiftLocation rift in SavedRifts) {
+				MossPlatformEdges(rift.Clearing.X, rift.Origin.Y + rift.Height);
+			}
+
 			// Frames are saved with the world. Reframe moss, then the lumenstone against it, so a saved edge frame does not stay on the join.
 			int moss = ModContent.TileType<LuminousMoss>();
 			int lumenstone = ModContent.TileType<Lumenstone>();
@@ -329,16 +333,14 @@ namespace Primordium.Common.Systems
 				return false;
 			}
 
+			if (OverlapsSnow(area)) {
+				return false;
+			}
+
 			if (check != SpotCheck.HardOnly) {
 				Rectangle desert = GenVars.UndergroundDesertLocation;
 				desert.Inflate(BiomeEdgeClearance, BiomeEdgeClearance);
 				if (desert.Width > BiomeEdgeClearance * 2 && desert.Intersects(area)) {
-					return false;
-				}
-
-				if (GenVars.snowOriginRight > GenVars.snowOriginLeft
-					&& area.Right > GenVars.snowOriginLeft - BiomeEdgeClearance * 2
-					&& area.Left < GenVars.snowOriginRight + BiomeEdgeClearance * 2) {
 					return false;
 				}
 			}
@@ -366,8 +368,14 @@ namespace Primordium.Common.Systems
 			return (left, right);
 		}
 
+		private static bool OverlapsSnow(Rectangle area) {
+			return GenVars.snowOriginRight > GenVars.snowOriginLeft
+				&& area.Right > GenVars.snowOriginLeft - BiomeEdgeClearance * 2
+				&& area.Left < GenVars.snowOriginRight + BiomeEdgeClearance * 2;
+		}
+
 		// Dungeon, shimmer, and the temple reject the spot. Cabins and chests are props and do not.
-		// Sand, ice, and a little evil stone may overlap the site. Mud is replaced once the cavern is placed.
+		// Sand and a little evil stone may overlap the site. Snow and ice reject it. Mud is replaced once the cavern is placed.
 		private static bool ScanTiles(Rectangle area, SpotCheck check) {
 			int softLimit = area.Width * area.Height / 100;
 			int soft = 0;
@@ -392,7 +400,7 @@ namespace Primordium.Common.Systems
 					}
 
 					int type = tile.TileType;
-					if (IsAlwaysForbidden(type)) {
+					if (IsAlwaysForbidden(type) || IsSnow(type)) {
 						return false;
 					}
 
@@ -422,13 +430,18 @@ namespace Primordium.Common.Systems
 				or TileID.Ebonsand or TileID.Crimsand or TileID.Demonite or TileID.Crimtane;
 		}
 
+		private static bool IsSnow(int type) {
+			return type is TileID.SnowBlock or TileID.IceBlock or TileID.BreakableIce
+				or TileID.CorruptIce or TileID.HallowedIce or TileID.FleshIce;
+		}
+
 		private static bool IsSoftForbidden(int type) {
 			if (type >= TileID.Count) {
 				return true;
 			}
 
 			return type is TileID.Mud or TileID.JungleGrass or TileID.Sand or TileID.HardenedSand or TileID.Sandstone
-				or TileID.IceBlock or TileID.SnowBlock or TileID.MushroomGrass;
+				or TileID.MushroomGrass;
 		}
 
 		private static List<Rectangle> DiscoverExisting() {
@@ -804,6 +817,8 @@ namespace Primordium.Common.Systems
 			int lumenstone = ModContent.TileType<Lumenstone>();
 			int moss = ModContent.TileType<LuminousMoss>();
 			int vine = ModContent.TileType<Glowvine>();
+			int grass = ModContent.TileType<LumenGrass>();
+			int foliage = ModContent.TileType<Lumenfoliage>();
 			int blossom = ModContent.TileType<Lumenblossom>();
 			int shards = ModContent.TileType<LumenShards>();
 
@@ -841,7 +856,18 @@ namespace Primordium.Common.Systems
 							}
 						}
 
-						if (IsOpenAir(x, y - 1) && WorldGen.genRand.NextBool(4)) {
+						if (!IsOpenAir(x, y - 1)) {
+							continue;
+						}
+
+						int roll = WorldGen.genRand.Next(10);
+						if (roll < 4) {
+							WorldGen.PlaceTile(x, y - 1, grass, mute: true, style: WorldGen.genRand.Next(LumenGrass.StyleCount));
+						}
+						else if (roll < 7) {
+							WorldGen.PlaceTile(x, y - 1, foliage, mute: true, style: WorldGen.genRand.Next(Lumenfoliage.StyleCount));
+						}
+						else if (roll < 8) {
 							WorldGen.PlaceTile(x, y - 1, blossom, mute: true, style: WorldGen.genRand.Next(3));
 						}
 					}

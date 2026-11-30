@@ -29,7 +29,7 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 		}
 
 		public override void ModifyLight(int i, int j, ref float r, ref float g, ref float b) {
-			// Same light as luminous moss, so the join is not a black edge where one tile glows and the other does not.
+			// Dimmer than the moss, so the glowing edge stays on the moss and the stone body does not wash the cave.
 			r = 0.02f;
 			g = 0.14f;
 			b = 0.16f;

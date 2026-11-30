@@ -101,7 +101,7 @@ Floors, ceilings, walls, inner corners, and outer corners are separate frames. A
 
 Read the vanilla conversion set, spread, and purify path before registering `TileID.Sets.Conversion` or a spread call. Decide explicitly whether the tile spreads, whether it can be purified, and what it drops. A decorative or biome stone is not an infection unless the design says it is.
 
-Also check biome detection, mining, map color, light, and merges with vanilla and with Thorium or Spirit terrain. Luminous Moss spreads only by its own `RandomUpdate` calling `WorldGen.SpreadGrass` onto Lumenstone. That is intentional. Do not generalize it.
+Also check biome detection, mining, map color, light, and merges with vanilla and with Thorium or Spirit terrain. Luminous Moss spreads only by its own `RandomUpdate`. It converts an exposed Lumenstone neighbor directly. `WorldGen.SpreadGrass` refuses the host because Lumenstone is not `CanBeClearedDuringGeneration`, and that flag stays off so later cave passes cannot eat the biome. Do not generalize the spread.
 
 ## Walls
 

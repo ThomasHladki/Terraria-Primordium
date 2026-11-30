@@ -289,6 +289,8 @@ namespace Primordium.Common.Systems
 			ushort moss = (ushort)ModContent.TileType<LuminousMoss>();
 			ushort wall = (ushort)ModContent.WallType<LumenstoneWallUnsafe>();
 			int right = floorLeft + DormantRift.FloorWidth - 1;
+			int grass = ModContent.TileType<LumenGrass>();
+			int foliage = ModContent.TileType<Lumenfoliage>();
 			int blossom = ModContent.TileType<Lumenblossom>();
 			int shards = ModContent.TileType<LumenShards>();
 
@@ -321,6 +323,7 @@ namespace Primordium.Common.Systems
 
 			OpenTunnel(area, floorLeft, floorY, -1, stone, wall);
 			OpenTunnel(area, right, floorY, 1, stone, wall);
+			MossPlatformEdges(floorLeft, floorY);
 
 			for (int x = floorLeft + 2; x <= right - 2; x++) {
 				int surface = PlatformSurface(x, floorLeft, floorY, originX);
@@ -329,10 +332,40 @@ namespace Primordium.Common.Systems
 					continue;
 
 				Main.tile[x, surface].TileType = moss;
-				if (WorldGen.genRand.NextBool(4) && !Main.tile[x, surface - 1].HasTile)
+				if (Main.tile[x, surface - 1].HasTile)
+					continue;
+
+				int roll = WorldGen.genRand.Next(10);
+				if (roll < 5)
+					WorldGen.PlaceTile(x, surface - 1, grass, mute: true, style: WorldGen.genRand.Next(LumenGrass.StyleCount));
+				else if (roll < 8)
+					WorldGen.PlaceTile(x, surface - 1, foliage, mute: true, style: WorldGen.genRand.Next(Lumenfoliage.StyleCount));
+				else if (roll < 9)
 					WorldGen.PlaceTile(x, surface - 1, blossom, mute: true, style: WorldGen.genRand.Next(3));
-				else if (WorldGen.genRand.NextBool(5) && !Main.tile[x, surface - 1].HasTile)
+				else if (WorldGen.genRand.NextBool(2))
 					WorldGen.PlaceObject(x, surface - 1, shards, mute: true);
+			}
+		}
+
+		private static void MossPlatformEdges(int floorLeft, int floorY) {
+			ushort stone = (ushort)ModContent.TileType<Lumenstone>();
+			ushort moss = (ushort)ModContent.TileType<LuminousMoss>();
+			int right = floorLeft + DormantRift.FloorWidth - 1;
+			int bottom = floorY + DormantRift.FloorWidth / 2;
+			for (int x = floorLeft; x <= right; x++) {
+				for (int y = floorY - 1; y <= bottom; y++) {
+					if (!WorldGen.InWorld(x, y, 2))
+						continue;
+
+					Tile tile = Main.tile[x, y];
+					if (!tile.HasTile || tile.TileType != stone)
+						continue;
+
+					bool exposed = !WorldGen.SolidTile(x - 1, y) || !WorldGen.SolidTile(x + 1, y)
+						|| !WorldGen.SolidTile(x, y - 1) || !WorldGen.SolidTile(x, y + 1);
+					if (exposed)
+						tile.TileType = moss;
+				}
 			}
 		}
 

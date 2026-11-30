@@ -10,6 +10,8 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 	{
 		// Random updates hit each tile rarely, so these are per-update odds, not per-second odds.
 		private const int VineChance = 12;
+		private const int GrassChance = 3;
+		private const int FoliageChance = 8;
 		private const int BlossomChance = 18;
 
 		public override void SetStaticDefaults() {
@@ -51,9 +53,9 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 		}
 
 		public override void ModifyLight(int i, int j, ref float r, ref float g, ref float b) {
-			r = 0.02f;
-			g = 0.14f;
-			b = 0.16f;
+			r = 0.06f;
+			g = 0.24f;
+			b = 0.28f;
 		}
 
 		public override void KillTile(int i, int j, ref bool fail, ref bool effectOnly, ref bool noItem) {
@@ -66,21 +68,8 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 
 		public override void RandomUpdate(int i, int j) {
 			LumenShards.TryGrow(i, j);
-
-			// Green moss scans the 3x3 around itself and grows onto the stone beside it. SpreadGrass has to be
-			// aimed at that stone: calling it on the moss tile itself does nothing.
-			int lumenstone = ModContent.TileType<Lumenstone>();
-			for (int x = i - 1; x <= i + 1; x++) {
-				for (int y = j - 1; y <= j + 1; y++) {
-					if ((x == i && y == j) || !WorldGen.InWorld(x, y, 10)) {
-						continue;
-					}
-
-					Tile neighbor = Main.tile[x, y];
-					if (neighbor.HasTile && neighbor.TileType == lumenstone) {
-						WorldGen.SpreadGrass(x, y, lumenstone, Type, false, neighbor.BlockColorAndCoating());
-					}
-				}
+			if (Main.netMode != NetmodeID.MultiplayerClient) {
+				TrySpread(i, j);
 			}
 
 			Tile below = Framing.GetTileSafely(i, j + 1);
@@ -89,19 +78,86 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 			}
 
 			Tile above = Framing.GetTileSafely(i, j - 1);
-			if (!above.HasTile && above.LiquidAmount == 0 && WorldGen.genRand.NextBool(BlossomChance)) {
-				TryGrow(i, j - 1, ModContent.TileType<Lumenblossom>(), WorldGen.genRand.Next(3));
+			if (!above.HasTile && above.LiquidAmount == 0) {
+				bool planted = WorldGen.genRand.NextBool(GrassChance)
+					&& TryGrow(i, j - 1, ModContent.TileType<LumenGrass>(), WorldGen.genRand.Next(LumenGrass.StyleCount));
+				if (!planted && WorldGen.genRand.NextBool(FoliageChance)) {
+					planted = TryGrow(i, j - 1, ModContent.TileType<Lumenfoliage>(), WorldGen.genRand.Next(Lumenfoliage.StyleCount));
+				}
+
+				if (!planted && WorldGen.genRand.NextBool(BlossomChance)) {
+					TryGrow(i, j - 1, ModContent.TileType<Lumenblossom>(), WorldGen.genRand.Next(3));
+				}
 			}
 		}
 
-		private static void TryGrow(int x, int y, int type, int style) {
-			if (!WorldGen.InWorld(x, y, 2)) {
-				return;
+		// SpreadGrass refuses a host that is not marked clearable during world generation. Lumenstone stays unmarked
+		// so later cave passes cannot eat the biome, and the moss converts an exposed neighbor itself.
+		private void TrySpread(int i, int j) {
+			int lumenstone = ModContent.TileType<Lumenstone>();
+			bool spread = false;
+			for (int x = i - 1; x <= i + 1; x++) {
+				for (int y = j - 1; y <= j + 1; y++) {
+					if ((x == i && y == j) || !ExposedLumenstone(x, y, lumenstone)) {
+						continue;
+					}
+
+					Main.tile[x, y].TileType = Type;
+					WorldGen.SquareTileFrame(x, y);
+					spread = true;
+				}
 			}
 
-			if (WorldGen.PlaceTile(x, y, type, mute: true, style: style) && Main.netMode == NetmodeID.Server) {
+			if (spread && Main.netMode == NetmodeID.Server) {
+				NetMessage.SendTileSquare(-1, i - 1, j - 1, 3, 3);
+			}
+		}
+
+		private static bool ExposedLumenstone(int i, int j, int lumenstone) {
+			if (!WorldGen.InWorld(i, j, 10)) {
+				return false;
+			}
+
+			Tile tile = Main.tile[i, j];
+			if (!tile.HasTile || tile.IsActuated || tile.TileType != lumenstone) {
+				return false;
+			}
+
+			bool exposed = false;
+			for (int x = i - 1; x <= i + 1; x++) {
+				for (int y = j - 1; y <= j + 1; y++) {
+					if (!WorldGen.InWorld(x, y, 1)) {
+						continue;
+					}
+
+					Tile near = Main.tile[x, y];
+					if (near.LiquidAmount > 0 && near.LiquidType == LiquidID.Lava) {
+						return false;
+					}
+
+					if (!near.HasTile || !Main.tileSolid[near.TileType] || Main.tileSolidTop[near.TileType]) {
+						exposed = true;
+					}
+				}
+			}
+
+			return exposed;
+		}
+
+		private static bool TryGrow(int x, int y, int type, int style) {
+			if (!WorldGen.InWorld(x, y, 2)) {
+				return false;
+			}
+
+			if (!WorldGen.PlaceTile(x, y, type, mute: true, style: style)) {
+				return false;
+			}
+
+			if (Main.netMode == NetmodeID.Server) {
 				NetMessage.SendTileSquare(-1, x, y);
 			}
+
+			return true;
 		}
 	}
 }
