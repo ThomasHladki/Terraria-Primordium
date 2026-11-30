@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Primordium.Common.Utilities;
 using Primordium.Content.Biomes;
 using Primordium.Content.Items.Materials;
+using Primordium.Content.Projectiles;
 using Terraria;
 using Terraria.Audio;
 using Terraria.GameContent;
@@ -14,8 +16,8 @@ using Terraria.ModLoader;
 namespace Primordium.Content.NPCs
 {
 	/// <summary>
-	/// Rare hardmode humanoid from the far side of the dormant rift. Its pieces never finish joining,
-	/// and it slips out of place more often as it is hurt.
+	/// Rift-born miniboss of the Luminous Caverns. It flies through stone, frays out of sight,
+	/// and throws bolts of cyan energy. Tuned for a pre-Plantera hardmode fight.
 	/// </summary>
 	public class LuminousAnomaly : ModNPC
 	{
@@ -28,14 +30,20 @@ namespace Primordium.Content.NPCs
 		private const int GoneTicks = 12;
 		private const int FadeInTicks = 18;
 		private const int WalkFrameCount = 4;
-		private const float SpawnWeight = 0.04f;
-		private const float BodyScale = 1.55f;
+		private const float SpawnWeight = 0.01f;
+		private const float BodyScale = 1.85f;
+
+		// Classic numbers. Expert and Master scale life through balance, and the bolt uses the same ratio as contact damage.
+		private const int ClassicContactDamage = 54;
+		private const int ClassicBoltDamage = 36;
 
 
 		private int contactDamage = -1;
 
 		public override void SetStaticDefaults() {
 			Main.npcFrameCount[Type] = 4;
+			NPCID.Sets.MPAllowedEnemies[Type] = true;
+			NPCID.Sets.ShouldBeCountedAsBoss[Type] = true;
 
 			NPCID.Sets.NPCBestiaryDrawModifiers draw = new NPCID.Sets.NPCBestiaryDrawModifiers() {
 				Velocity = 1f
@@ -46,15 +54,20 @@ namespace Primordium.Content.NPCs
 		public override void SetDefaults() {
 			NPC.width = 40;
 			NPC.height = 88;
-			NPC.damage = 48;
-			NPC.defense = 16;
-			NPC.lifeMax = 200;
+			NPC.damage = ClassicContactDamage;
+			NPC.defense = 24;
+			NPC.lifeMax = 9000;
 			NPC.HitSound = SoundID.NPCHit1;
 			NPC.DeathSound = SoundID.NPCDeath6;
-			NPC.value = 800f;
-			NPC.knockBackResist = 0.45f;
+			NPC.value = Item.buyPrice(gold: 2);
+			NPC.knockBackResist = 0.05f;
 			NPC.aiStyle = -1;
-            NPC.scale = BodyScale;
+			NPC.scale = BodyScale;
+			NPC.noGravity = true;
+			NPC.noTileCollide = true;
+			NPC.lavaImmune = true;
+			NPC.boss = true;
+			Music = MusicID.QueenSlime;
 			SpawnModBiomes = new[] { ModContent.GetInstance<LuminousCavernsBiome>().Type };
 		}
 
@@ -69,15 +82,15 @@ namespace Primordium.Content.NPCs
 		}
 
 		public override float SpawnChance(NPCSpawnInfo spawnInfo) {
-			if (!Main.hardMode || spawnInfo.Water || spawnInfo.Invasion || !spawnInfo.Player.InModBiome<LuminousCavernsBiome>())
+			if (!Main.hardMode || spawnInfo.Water || spawnInfo.Invasion || NPC.AnyNPCs(Type) || !spawnInfo.Player.InModBiome<LuminousCavernsBiome>())
 				return 0f;
 
 			return SpawnWeight;
 		}
 
 		public override void ModifyNPCLoot(NPCLoot npcLoot) {
-			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<LumenShard>(), 1, 1, 3));
-			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<LuminousGel>(), 2, 1, 2));
+			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<LumenShard>(), 1, 8, 14));
+			
 		}
 
 		public override void FindFrame(int frameHeight) {
@@ -133,11 +146,19 @@ namespace Primordium.Content.NPCs
 				contactDamage = NPC.damage;
 
 			NPC.noGravity = true;
+			NPC.noTileCollide = true;
 			NPC.spriteDirection = NPC.direction;
 
 			NPC.TargetClosest(false);
 			Player player = Main.player[NPC.target];
-			bool engaged = player.active && !player.dead && Vector2.Distance(player.Center, NPC.Center) < 880f;
+			if (!CanFight(player)) {
+				NPC.velocity.Y -= 0.2f;
+				NPC.EncourageDespawn(10);
+				return;
+			}
+
+			if (NPC.timeLeft < 600)
+				NPC.timeLeft = 600;
 
 			switch ((int)NPC.ai[0]) {
 				case PhaseFadeOut:
@@ -150,7 +171,7 @@ namespace Primordium.Content.NPCs
 					AdvanceFadeIn();
 					break;
 				default:
-					AdvanceManifest(player, engaged);
+					AdvanceManifest(player);
 					break;
 			}
 
@@ -166,31 +187,38 @@ namespace Primordium.Content.NPCs
 				SpawnMotes(3 + (int)(unstable * 4f));
 		}
 
-		private void AdvanceManifest(Player player, bool engaged) {
+		private bool CanFight(Player player) {
+			return player.active && !player.dead && NPC.Distance(player.Center) < 2800f;
+		}
+
+		private void AdvanceManifest(Player player) {
 			NPC.alpha = 0;
 			NPC.dontTakeDamage = false;
 			NPC.damage = contactDamage;
 
-			if (!engaged) {
-				NPC.velocity *= 0.94f;
-				return;
+			NPC.ai[2] += 1f;
+			float angle = NPC.ai[2] * 0.025f;
+			float speed = MathHelper.Lerp(3.4f, 6.2f, Unstable);
+			float distance = Vector2.Distance(player.Center, NPC.Center);
+			Vector2 hover = player.Center;
+			if (distance < 460f) {
+				float radiusX = MathHelper.Lerp(150f, 240f, Unstable);
+				float radiusY = MathHelper.Lerp(70f, 150f, Unstable);
+				hover += new Vector2((float)System.Math.Cos(angle) * radiusX, -20f + (float)System.Math.Sin(angle * 0.8f) * radiusY);
+				speed = MathHelper.Lerp(2.6f, 4.8f, Unstable);
 			}
 
-			NPC.ai[2] += 1f;
-			float angle = NPC.ai[2] * 0.03f;
-			float speed = MathHelper.Lerp(2.1f, 4.2f, Unstable);
-			float radiusX = MathHelper.Lerp(100f, 170f, Unstable);
-			float radiusY = MathHelper.Lerp(48f, 110f, Unstable);
-			Vector2 hover = player.Center + new Vector2((float)System.Math.Cos(angle) * radiusX, -36f + (float)System.Math.Sin(angle * 0.85f) * radiusY);
 			Vector2 toHover = hover - NPC.Center;
 			Vector2 desired = toHover.LengthSquared() < 144f ? Vector2.Zero : Vector2.Normalize(toHover) * speed;
-			NPC.velocity = Vector2.Lerp(NPC.velocity, desired, 0.05f);
-			if (NPC.velocity.LengthSquared() > (speed + 1.2f) * (speed + 1.2f))
-				NPC.velocity = Vector2.Normalize(NPC.velocity) * (speed + 1.2f);
+			NPC.velocity = Vector2.Lerp(NPC.velocity, desired, 0.045f);
+			if (NPC.velocity.LengthSquared() > (speed + 1.4f) * (speed + 1.4f))
+				NPC.velocity = Vector2.Normalize(NPC.velocity) * (speed + 1.4f);
 			if (System.Math.Abs(NPC.velocity.X) > 0.15f)
 				NPC.direction = NPC.velocity.X > 0f ? 1 : -1;
 			if (Main.netMode != NetmodeID.MultiplayerClient && NPC.ai[2] % 60f == 0f)
 				NPC.netUpdate = true;
+
+			TryShoot(player);
 
 			NPC.ai[1]++;
 			if (NPC.ai[1] < MathHelper.Lerp(260f, 80f, Unstable))
@@ -199,6 +227,50 @@ namespace Primordium.Content.NPCs
 			SetPhase(PhaseFadeOut);
 			if (!Main.dedServ)
 				SoundEngine.PlaySound(SoundID.Item8 with { Volume = 0.45f, Pitch = -0.35f + Unstable * 0.5f }, NPC.Center);
+		}
+
+		private void TryShoot(Player player) {
+			float interval = MathHelper.Lerp(210f, 105f, Unstable);
+			NPC.ai[3]++;
+			bool charging = NPC.ai[3] > interval - 30f;
+			if (!Main.dedServ && charging)
+				SpawnChargeDust();
+
+			if (NPC.ai[3] < interval)
+				return;
+
+			NPC.ai[3] = 0f;
+			if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead)
+				return;
+
+			Vector2 muzzle = HeadPosition();
+			Vector2 aim = player.Center - muzzle;
+			if (aim.LengthSquared() < 16f || aim.Length() > 820f)
+				return;
+
+			float spread = MathHelper.Lerp(0.18f, 0.04f, Unstable);
+			Vector2 velocity = Vector2.Normalize(aim.RotatedBy(Main.rand.NextFloat(-spread, spread))) * 7.6f;
+			muzzle += Vector2.Normalize(velocity) * 12f;
+			int damage = System.Math.Max(1, NPC.damage * ClassicBoltDamage / ClassicContactDamage);
+			CombatUtilities.SpawnServerProjectile(NPC.GetSource_FromAI(), muzzle, velocity, ModContent.ProjectileType<LuminousAnomalyBolt>(), damage, 2f);
+		}
+
+		// Head centroid on the unflipped sheet, measured from the feet where PreDraw anchors the sprite.
+		private Vector2 HeadPosition() {
+			Vector2 offset = new Vector2(-1.5f, -99f) * NPC.scale;
+			if (NPC.spriteDirection > 0)
+				offset.X = -offset.X;
+
+			return NPC.Bottom + new Vector2(0f, NPC.gfxOffY) + offset;
+		}
+
+		private void SpawnChargeDust() {
+			Vector2 head = HeadPosition();
+			Dust mote = Dust.NewDustDirect(head, 0, 0, DustID.IceTorch);
+			mote.noGravity = true;
+			mote.velocity = Main.rand.NextVector2Circular(1.6f, 1.6f);
+			mote.scale = 1.35f;
+			mote.position = head + Main.rand.NextVector2Circular(10f, 8f);
 		}
 
 		private void AdvanceFadeOut() {
@@ -247,33 +319,19 @@ namespace Primordium.Content.NPCs
 		private Vector2 FindReformPosition() {
 			Player player = Main.player[NPC.target];
 			Vector2 origin = player.active && !player.dead ? player.Center : NPC.Center;
-			float reach = MathHelper.Lerp(96f, 210f, Unstable);
+			float reach = MathHelper.Lerp(140f, 280f, Unstable);
 			for (int attempt = 0; attempt < 16; attempt++) {
 				float angle = Unstable > 0.45f && Main.rand.NextBool()
 					? Main.rand.NextFloat(MathHelper.TwoPi)
 					: Main.rand.NextFloat(-1.2f, 1.2f) - MathHelper.PiOver2;
 				Vector2 spot = origin + angle.ToRotationVector2() * (reach * Main.rand.NextFloat(0.65f, 1f));
-				Vector2 topLeft = spot - new Vector2(NPC.width, NPC.height) / 2f;
-				if (Vector2.Distance(spot, origin) > 72f && IsOpen(topLeft))
-					return topLeft;
+				spot.X = Utils.Clamp(spot.X, 320f, Main.maxTilesX * 16f - 320f);
+				spot.Y = Utils.Clamp(spot.Y, 320f, Main.maxTilesY * 16f - 320f);
+				if (Vector2.Distance(spot, origin) > 96f)
+					return spot - new Vector2(NPC.width, NPC.height) / 2f;
 			}
 
 			return NPC.position;
-		}
-
-		private bool IsOpen(Vector2 topLeft) {
-			int x0 = (int)(topLeft.X / 16f);
-			int y0 = (int)(topLeft.Y / 16f);
-			int x1 = (int)((topLeft.X + NPC.width) / 16f);
-			int y1 = (int)((topLeft.Y + NPC.height) / 16f);
-			for (int x = x0; x <= x1; x++) {
-				for (int y = y0; y <= y1; y++) {
-					if (x < 10 || y < 10 || x >= Main.maxTilesX - 10 || y >= Main.maxTilesY - 10 || WorldGen.SolidTile(x, y))
-						return false;
-				}
-			}
-
-			return true;
 		}
 
 		private void SetPhase(int phase) {

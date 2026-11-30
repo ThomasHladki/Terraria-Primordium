@@ -127,7 +127,7 @@ NPCs: {
 
 	LuminousAnomaly: {
 		DisplayName: Luminous Anomaly
-		Bestiary: A figure that came through the portal unfinished. Its head and limbs never join the body, and as it frays it vanishes, then pulls itself back together nearby.
+		Bestiary: A rift-born figure that never finished forming. It slips through stone, frays out of sight, and throws bolts of cyan energy.
 	}
 
 	CyberZombie: {
@@ -141,6 +141,7 @@ Projectiles: {
 	VoidcallerProjectile.DisplayName: Voidcaller Orb
 	CyberZombieLaser.DisplayName: Cyber Laser
 	GloomlightGlobule.DisplayName: Gloomlight Globule
+	LuminousAnomalyBolt.DisplayName: Luminous Bolt
 }
 
 Buffs: {
