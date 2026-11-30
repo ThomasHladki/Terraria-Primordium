@@ -846,6 +846,19 @@ namespace Primordium.Common.Systems
 					}
 				}
 
+				int fissures = 0;
+				for (int x = b.Left; x < b.Right; x++) {
+					for (int y = b.Top; y < b.Bottom; y++) {
+						if (!area.Contains(x, y) || !Main.tile[x, y].HasTile || Main.tile[x, y].TileType != moss)
+							continue;
+
+						if (WorldGen.genRand.NextBool(ResidualFissure.WorldGenChance) && ResidualFissure.TryPlace(x, y))
+							fissures++;
+					}
+				}
+
+				Mod.Logger.Info($"Luminous Caverns: placed {fissures} residual fissures.");
+
 				for (int x = b.Left; x < b.Right; x++) {
 					for (int y = b.Top; y < b.Bottom; y++) {
 						if (!area.Contains(x, y) || !Main.tile[x, y].HasTile || Main.tile[x, y].TileType != moss) {
@@ -886,10 +899,10 @@ namespace Primordium.Common.Systems
 						}
 
 						if (!Main.tile[x, y - 1].HasTile && !Main.tile[x, y - 2].HasTile && WorldGen.genRand.NextBool(30)) {
-							WorldGen.PlaceObject(x, y - 1, shards, mute: true, style: 0, alternate: 0);
+							WorldGen.PlaceObject(x, y - 1, shards, mute: true, style: WorldGen.genRand.Next(LumenShards.StyleCount));
 						}
 						else if (!Main.tile[x, y + 1].HasTile && !Main.tile[x, y + 2].HasTile && WorldGen.genRand.NextBool(36)) {
-							WorldGen.PlaceObject(x, y + 1, shards, mute: true, style: 0, alternate: LumenShards.CeilingAlternate);
+							WorldGen.PlaceObject(x, y + 1, shards, mute: true, style: WorldGen.genRand.Next(LumenShards.StyleCount), alternate: LumenShards.CeilingAlternate);
 						}
 					}
 				}

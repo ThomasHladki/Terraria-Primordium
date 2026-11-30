@@ -36,7 +36,7 @@ namespace Primordium.Content.NPCs
 			NPC.height = 36;
 			NPC.damage = ClassicContactDamage;
 			NPC.defense = 4;
-			NPC.lifeMax = 52;
+			NPC.lifeMax = 68;
 			NPC.HitSound = SoundID.NPCHit25;
 			NPC.DeathSound = SoundID.NPCDeath28;
 			// Blue Jellyfish uses 100, which drops about 1 silver.

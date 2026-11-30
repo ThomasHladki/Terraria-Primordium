@@ -89,6 +89,8 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 					TryGrow(i, j - 1, ModContent.TileType<Lumenblossom>(), WorldGen.genRand.Next(3));
 				}
 			}
+
+			ResidualFissure.TryGrow(i, j);
 		}
 
 		// SpreadGrass refuses a host that is not marked clearable during world generation. Lumenstone stays unmarked

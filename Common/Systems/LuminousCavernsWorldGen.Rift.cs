@@ -327,6 +327,9 @@ namespace Primordium.Common.Systems
 			for (int x = floorLeft + 2; x <= right - 2; x++) {
 				int surface = PlatformSurface(x, floorLeft, floorY, originX);
 				bool besidePortal = x >= originX - 2 && x < originX + DormantRift.Width + 2;
+				if (!besidePortal && WorldGen.genRand.NextBool(ResidualFissure.WorldGenChance))
+					ResidualFissure.TryPlace(x, surface);
+
 				if (besidePortal || !WorldGen.genRand.NextBool(3))
 					continue;
 
@@ -342,7 +345,7 @@ namespace Primordium.Common.Systems
 				else if (roll < 9)
 					WorldGen.PlaceTile(x, surface - 1, blossom, mute: true, style: WorldGen.genRand.Next(3));
 				else if (WorldGen.genRand.NextBool(2))
-					WorldGen.PlaceObject(x, surface - 1, shards, mute: true);
+					WorldGen.PlaceObject(x, surface - 1, shards, mute: true, style: WorldGen.genRand.Next(LumenShards.StyleCount));
 			}
 		}
 

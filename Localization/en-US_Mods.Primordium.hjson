@@ -140,6 +140,7 @@ Tiles: {
 	Lumenfoliage.MapEntry: Lumenfoliage
 	LumenGrass.MapEntry: Lumen Grass
 	LumenShards.MapEntry: Lumen Shards
+	ResidualFissure.MapEntry: Residual Fissure
 
 	DormantRift: {
 		MapEntry: Dormant Rift

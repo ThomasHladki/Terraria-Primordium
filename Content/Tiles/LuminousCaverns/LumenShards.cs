@@ -12,7 +12,8 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 {
 	public class LumenShards : ModTile
 	{
-		// Frame column 0 grows from the floor, column 1 hangs from the ceiling.
+		// Each style is a floor crystal followed by its ceiling alternate.
+		public const int StyleCount = 3;
 		public const int CeilingAlternate = 1;
 
 		public override void SetStaticDefaults() {
@@ -32,6 +33,7 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 			TileObjectData.newTile.AnchorValidTiles = stone;
 			TileObjectData.newTile.StyleHorizontal = true;
 			TileObjectData.newTile.StyleMultiplier = 2;
+			TileObjectData.newTile.RandomStyleRange = StyleCount;
 			TileObjectData.newTile.WaterDeath = false;
 			TileObjectData.newTile.LavaDeath = false;
 
@@ -96,11 +98,12 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 
 		private static void Place(int x, int y, bool ceiling) {
 			int type = ModContent.TileType<LumenShards>();
+			int style = WorldGen.genRand.Next(StyleCount);
 			if (ceiling) {
-				WorldGen.PlaceObject(x, y, type, mute: true, style: 0, alternate: CeilingAlternate);
+				WorldGen.PlaceObject(x, y, type, mute: true, style: style, alternate: CeilingAlternate);
 			}
 			else {
-				WorldGen.PlaceObject(x, y, type, mute: true);
+				WorldGen.PlaceObject(x, y, type, mute: true, style: style);
 			}
 
 			if (Main.netMode == NetmodeID.Server) {
