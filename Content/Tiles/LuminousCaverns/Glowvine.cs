@@ -8,9 +8,12 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 	public class Glowvine : ModTile
 	{
 		public const int MaxLength = 12;
+		public const int StyleCount = 5;
 		private const int GrowChance = 6;
-		// Frame column 2 is the violet variant; the other two are cyan.
+		private const int BrightChance = 8;
+		// Frame column 2 is the violet variant. Column 4 is the rare bright-bulb vine.
 		private const int VioletColumn = 2;
+		private const int BrightColumn = 4;
 
 		public override void SetStaticDefaults() {
 			Main.tileCut[Type] = true;
@@ -34,8 +37,11 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 			}
 
 			Tile tile = Main.tile[i, j];
-			if (resetFrame) {
-				tile.TileFrameX = (short)(WorldGen.genRand.Next(3) * 18);
+			if (above.TileType == Type) {
+				tile.TileFrameX = above.TileFrameX;
+			}
+			else if (resetFrame || tile.TileFrameX / 18 >= StyleCount) {
+				tile.TileFrameX = (short)(ChooseStyle() * 18);
 			}
 
 			Tile below = Framing.GetTileSafely(i, j + 1);
@@ -44,16 +50,30 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 		}
 
 		public override void ModifyLight(int i, int j, ref float r, ref float g, ref float b) {
-			if (Main.tile[i, j].TileFrameX / 18 == VioletColumn) {
+			int style = Main.tile[i, j].TileFrameX / 18;
+			bool tip = Main.tile[i, j].TileFrameY == 18;
+			if (style == VioletColumn) {
 				r = 0.32f;
 				g = 0.14f;
 				b = 0.48f;
+			}
+			else if (style == BrightColumn) {
+				r = tip ? 0.22f : 0.1f;
+				g = tip ? 0.85f : 0.48f;
+				b = tip ? 0.95f : 0.55f;
 			}
 			else {
 				r = 0.08f;
 				g = 0.36f;
 				b = 0.42f;
 			}
+		}
+
+		private static int ChooseStyle() {
+			if (WorldGen.genRand.NextBool(BrightChance))
+				return BrightColumn;
+
+			return WorldGen.genRand.Next(StyleCount - 1);
 		}
 
 		public override void RandomUpdate(int i, int j) {
