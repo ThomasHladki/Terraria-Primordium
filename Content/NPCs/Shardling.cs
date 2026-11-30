@@ -13,7 +13,7 @@ namespace Primordium.Content.NPCs
 {
 	public class Shardling : ModNPC
 	{
-		private const float SpawnWeight = 0.07f;
+		private const float SpawnWeight = 0.35f;
 		private const float StatScale = 1.5f;
 		private const int Orbiters = 5;
 

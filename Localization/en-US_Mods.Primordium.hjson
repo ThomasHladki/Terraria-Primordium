@@ -110,6 +110,11 @@ NPCs: {
 		Bestiary: A granite elemental's habit, worn by a body of lumen shards. Only one drifts through the caverns at a time.
 	}
 
+	Gloomstalker: {
+		DisplayName: Gloomstalker
+		Bestiary: A thin hunter of the Luminous Caverns. Its spine markings flare, then it leaps.
+	}
+
 	CyberZombie: {
 		DisplayName: Cyber-Zombie
 		Bestiary: A corpse rebuilt with crude metal. Its eye fires a weak laser.

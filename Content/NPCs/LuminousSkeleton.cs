@@ -13,7 +13,7 @@ namespace Primordium.Content.NPCs
 {
 	public class LuminousSkeleton : ModNPC
 	{
-		private const float SpawnWeight = 0.1f;
+		private const float SpawnWeight = 0.35f;
 
 		public override void SetStaticDefaults() {
 			// The sheet is the vanilla skeleton layout: 15 frames, each 56 pixels tall.

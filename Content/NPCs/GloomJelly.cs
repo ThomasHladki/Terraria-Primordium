@@ -24,7 +24,7 @@ namespace Primordium.Content.NPCs
 		private const float PulseKnockback = 5f;
 		private const int ClassicContactDamage = 20;
 		private const int ClassicPulseDamage = 12;
-		private const float SpawnWeight = 0.08f;
+		private const float SpawnWeight = 0.35f;
 		private const int StaffDropChance = 20;
 
 		public override void SetStaticDefaults() {
@@ -64,7 +64,6 @@ namespace Primordium.Content.NPCs
 				return 0f;
 			}
 
-			// Weighed against the reduced cavern pool in LuminousCavernsSpawnPool: about one spawn in four.
 			return SpawnWeight;
 		}
 
