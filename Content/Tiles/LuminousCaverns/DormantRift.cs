@@ -28,6 +28,9 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 			Main.tileCut[Type] = false;
 			Main.tileLavaDeath[Type] = false;
 			TileID.Sets.DisableSmartCursor[Type] = true;
+			// The solid tile directly under the arch cannot be mined or block-swapped, the same way a chest holds its floor.
+			TileID.Sets.PreventsTileRemovalIfOnTopOfIt[Type] = true;
+			TileID.Sets.PreventsTileReplaceIfOnTopOfIt[Type] = true;
 
 			TileObjectData.newTile.CopyFrom(TileObjectData.Style1x1);
 			TileObjectData.newTile.Width = Width;
@@ -107,16 +110,13 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 		}
 
 		public override void ModifyLight(int i, int j, ref float r, ref float g, ref float b) {
-			int column = Main.tile[i, j].TileFrameX / FrameStep;
-			int row = Main.tile[i, j].TileFrameY / FrameStep;
-			bool vein = (column is 5 or 6 && row <= 3) || (row == 7 && column is 1 or 10);
-			if (!vein)
+			// One light for the whole arch. Lighting every tile would stack into a flood.
+			if (Main.tile[i, j].TileFrameX != 0 || Main.tile[i, j].TileFrameY != 0)
 				return;
 
-			float pulse = 0.72f + 0.28f * (float)System.Math.Sin(Main.GameUpdateCount / 90f + column);
-			r = 0.025f * pulse;
-			g = 0.07f * pulse;
-			b = 0.1f * pulse;
+			float pulse = 0.86f + 0.14f * (float)System.Math.Sin(Main.GameUpdateCount / 80f);
+			Vector2 center = new Vector2((i + Width / 2f) * 16f, (j + Height * 0.46f) * 16f);
+			Lighting.AddLight(center, 0.1f * pulse, 0.32f * pulse, 0.38f * pulse);
 		}
 
 		private static void Disarm(int i, int j) {
