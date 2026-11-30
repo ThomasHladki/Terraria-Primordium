@@ -30,6 +30,12 @@ namespace Primordium.Content.Projectiles
 		}
 
 		public override void AI() {
+			// timeLeft is decremented after AI. Bursting on the last tick keeps the pulse alive
+			// instead of letting a miss vanish.
+			if (!Bursting && Projectile.timeLeft <= 1) {
+				StartBurst();
+			}
+
 			if (Bursting) {
 				if (Projectile.localAI[0] == 0f) {
 					ApplyBurst();
