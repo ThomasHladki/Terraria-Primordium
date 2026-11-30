@@ -21,9 +21,11 @@ namespace Primordium.Content.Dusts
 			dust.velocity = Vector2.Zero;
 			dust.rotation += 0.05f;
 			if (!Main.dedServ)
-				Lighting.AddLight(dust.position, dust.color.ToVector3() * 0.08f);
+				Lighting.AddLight(dust.position, 0.14f, 0.30f, 0.36f);
 
 			return false;
 		}
+
+		public override Color? GetAlpha(Dust dust, Color lightColor) => Color.White;
 	}
 }

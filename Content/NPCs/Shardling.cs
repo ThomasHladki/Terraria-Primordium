@@ -15,15 +15,16 @@ namespace Primordium.Content.NPCs
 	{
 		private const float SpawnWeight = 0.07f;
 		private const float StatScale = 1.5f;
-		private const int Orbiters = 4;
+		private const int Orbiters = 5;
 
 		private static readonly Dictionary<int, int[]> OrbitDust = new();
-		private static readonly Color[] OrbitColors = {
-			new(116, 213, 245),
-			new(186, 128, 232),
-			new(214, 252, 255),
-			new(142, 228, 252),
-		};
+
+		// Each shard has its own ellipse, tilt, and direction so they do not share one ring.
+		private static readonly float[] OrbitSpeed = { 0.046f, -0.033f, 0.054f, -0.04f, 0.027f };
+		private static readonly float[] OrbitPhase = { 0.4f, 2.1f, 3.6f, 5.0f, 1.2f };
+		private static readonly float[] OrbitRadiusX = { 24f, 36f, 22f, 30f, 34f };
+		private static readonly float[] OrbitRadiusY = { 14f, 24f, 30f, 16f, 22f };
+		private static readonly float[] OrbitTilt = { 0.2f, 1.15f, -0.65f, 0.55f, 2.05f };
 
 		public override void SetStaticDefaults() {
 			// Same 22-frame, 60px sheet as the granite elemental so its hover and shield frames line up.
@@ -91,22 +92,22 @@ namespace Primordium.Content.NPCs
 
 		private void UpdateOrbit() {
 			int type = ModContent.DustType<OrbitShard>();
-			if (!OrbitDust.TryGetValue(NPC.whoAmI, out int[] slots)) {
+			if (!OrbitDust.TryGetValue(NPC.whoAmI, out int[] slots) || slots.Length != Orbiters) {
 				slots = new int[Orbiters];
 				for (int i = 0; i < Orbiters; i++)
 					slots[i] = -1;
 				OrbitDust[NPC.whoAmI] = slots;
 			}
 
-			float spin = Main.GameUpdateCount * 0.05f + NPC.whoAmI * 0.7f;
+			float time = Main.GameUpdateCount + NPC.whoAmI * 40f;
 			for (int i = 0; i < Orbiters; i++) {
-				float angle = spin + i * MathHelper.TwoPi / Orbiters;
-				float reach = i % 2 == 0 ? 34f : 46f;
-				Vector2 pos = NPC.Center + new Vector2((float)System.Math.Cos(angle) * reach, (float)System.Math.Sin(angle) * reach * 0.6f);
+				float angle = time * OrbitSpeed[i] + OrbitPhase[i];
+				Vector2 local = new Vector2((float)System.Math.Cos(angle) * OrbitRadiusX[i], (float)System.Math.Sin(angle) * OrbitRadiusY[i]);
+				Vector2 pos = NPC.Center + local.RotatedBy(OrbitTilt[i]);
 				bool missing = slots[i] < 0 || slots[i] >= Main.maxDust || !Main.dust[slots[i]].active || Main.dust[slots[i]].type != type;
 				if (missing) {
-					Dust created = Dust.NewDustPerfect(pos, type, Vector2.Zero, 0, OrbitColors[i], 1.55f);
-					created.color = OrbitColors[i];
+					Dust created = Dust.NewDustPerfect(pos, type, Vector2.Zero, 0, Color.White, 1.24f);
+					created.color = Color.White;
 					slots[i] = created.dustIndex;
 				}
 
@@ -114,8 +115,8 @@ namespace Primordium.Content.NPCs
 				dust.position = pos;
 				dust.velocity = Vector2.Zero;
 				dust.alpha = 0;
-				dust.scale = 1.55f;
-				dust.color = OrbitColors[i];
+				dust.scale = 1.24f;
+				dust.color = Color.White;
 				dust.noLight = true;
 			}
 		}
