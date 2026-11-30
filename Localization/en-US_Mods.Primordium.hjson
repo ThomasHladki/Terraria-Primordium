@@ -125,6 +125,11 @@ NPCs: {
 		Bestiary: A thin hunter of the Luminous Caverns. Its spine markings flare, then it leaps.
 	}
 
+	LuminousAnomaly: {
+		DisplayName: Luminous Anomaly
+		Bestiary: A figure that came through the portal unfinished. Its head and limbs never join the body, and as it frays it vanishes, then pulls itself back together nearby.
+	}
+
 	CyberZombie: {
 		DisplayName: Cyber-Zombie
 		Bestiary: A corpse rebuilt with crude metal. Its eye fires a weak laser.
