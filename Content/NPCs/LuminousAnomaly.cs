@@ -17,7 +17,7 @@ namespace Primordium.Content.NPCs
 {
 	/// <summary>
 	/// Rift-born miniboss of the Luminous Caverns. It flies through stone, frays out of sight,
-	/// and throws bolts of cyan energy. Tuned for a pre-Plantera hardmode fight.
+	/// throws bolts of cyan energy, and cuts a slow beam across the cavern. Tuned for a pre-Plantera hardmode fight.
 	/// </summary>
 	public class LuminousAnomaly : ModNPC
 	{
@@ -25,6 +25,10 @@ namespace Primordium.Content.NPCs
 		private const int PhaseFadeOut = 1;
 		private const int PhaseGone = 2;
 		private const int PhaseFadeIn = 3;
+		private const int PhaseLaser = 4;
+
+		private const int LaserInterval = 600;
+		private const int LaserTelegraphTicks = 60;
 
 		private const int FadeOutTicks = 24;
 		private const int GoneTicks = 12;
@@ -36,9 +40,15 @@ namespace Primordium.Content.NPCs
 		// Classic numbers. Expert and Master scale life through balance, and the bolt uses the same ratio as contact damage.
 		private const int ClassicContactDamage = 54;
 		private const int ClassicBoltDamage = 36;
+		private const int ClassicLaserDamage = 42;
 
 
 		private int contactDamage = -1;
+		private float laserAim;
+		private float laserSign;
+		private bool laserLocked;
+
+		public bool ChannelingBeam => (int)NPC.ai[0] == PhaseLaser;
 
 		public override void SetStaticDefaults() {
 			Main.npcFrameCount[Type] = 4;
@@ -125,6 +135,8 @@ namespace Primordium.Content.NPCs
 				NPC.scale,
 				effects,
 				0f);
+			if ((int)NPC.ai[0] == PhaseLaser && NPC.ai[1] < LaserTelegraphTicks && laserLocked)
+				LuminousAnomalyLaser.DrawTelegraph(HeadPosition(), laserAim - laserSign * (LuminousAnomalyLaser.Arc * 0.5f));
 			return false;
 		}
 
@@ -170,6 +182,9 @@ namespace Primordium.Content.NPCs
 				case PhaseFadeIn:
 					AdvanceFadeIn();
 					break;
+				case PhaseLaser:
+					AdvanceLaser(player);
+					break;
 				default:
 					AdvanceManifest(player);
 					break;
@@ -185,6 +200,8 @@ namespace Primordium.Content.NPCs
 				SpawnMotes(1 + (int)(unstable * 3f));
 			else if (phase == PhaseFadeOut || phase == PhaseFadeIn)
 				SpawnMotes(3 + (int)(unstable * 4f));
+			else if (phase == PhaseLaser)
+				Lighting.AddLight(HeadPosition(), 0.2f, 0.7f, 0.9f);
 		}
 
 		private bool CanFight(Player player) {
@@ -197,6 +214,13 @@ namespace Primordium.Content.NPCs
 			NPC.damage = contactDamage;
 
 			NPC.ai[2] += 1f;
+			if (NPC.ai[2] >= LaserInterval && (int)NPC.ai[2] % LaserInterval == 0) {
+				laserLocked = false;
+				NPC.velocity = Vector2.Zero;
+				SetPhase(PhaseLaser);
+				return;
+			}
+
 			float angle = NPC.ai[2] * 0.025f;
 			float speed = MathHelper.Lerp(3.4f, 6.2f, Unstable);
 			float distance = Vector2.Distance(player.Center, NPC.Center);
@@ -265,8 +289,69 @@ namespace Primordium.Content.NPCs
 			CombatUtilities.SpawnServerProjectile(NPC.GetSource_FromAI(), muzzle, velocity, ModContent.ProjectileType<LuminousAnomalyBolt>(), damage, 2f);
 		}
 
+		private void AdvanceLaser(Player player) {
+			NPC.alpha = 0;
+			NPC.dontTakeDamage = false;
+			NPC.damage = contactDamage;
+			NPC.velocity = Vector2.Zero;
+			NPC.direction = player.Center.X >= NPC.Center.X ? 1 : -1;
+			NPC.spriteDirection = NPC.direction;
+
+			if (!laserLocked) {
+				Vector2 toPlayer = player.Center - HeadPosition();
+				if (toPlayer.LengthSquared() < 1f)
+					toPlayer = new Vector2(NPC.direction, -0.15f);
+				laserAim = toPlayer.ToRotation();
+				laserSign = ((int)NPC.ai[2] / LaserInterval) % 2 == 0 ? 1f : -1f;
+				laserLocked = true;
+			}
+
+			NPC.ai[1]++;
+			float startAngle = laserAim - laserSign * (LuminousAnomalyLaser.Arc * 0.5f);
+			if (NPC.ai[1] < LaserTelegraphTicks) {
+				if (!Main.dedServ && NPC.ai[1] % 5f == 0f)
+					SpawnBeamDust(startAngle);
+				if (NPC.ai[1] == 1f && !Main.dedServ)
+					SoundEngine.PlaySound(SoundID.Item15 with { Volume = 0.55f, Pitch = 0.2f }, HeadPosition());
+				return;
+			}
+
+			if (NPC.ai[1] == LaserTelegraphTicks && Main.netMode != NetmodeID.MultiplayerClient) {
+				int damage = System.Math.Max(1, NPC.damage * ClassicLaserDamage / ClassicContactDamage);
+				CombatUtilities.SpawnServerProjectile(
+					NPC.GetSource_FromAI(),
+					HeadPosition(),
+					Vector2.Zero,
+					ModContent.ProjectileType<LuminousAnomalyLaser>(),
+					damage,
+					0f,
+					NPC.whoAmI,
+					laserSign,
+					startAngle);
+			}
+
+			if (NPC.ai[1] >= LaserTelegraphTicks + LuminousAnomalyLaser.SweepTicks + 2)
+				SetPhase(PhaseManifest);
+		}
+
+		private void SpawnBeamDust(float rotation) {
+			LuminousAnomalyLaser.BeamSpan(HeadPosition(), rotation, LuminousAnomalyLaser.MaxLength, out float near, out float far);
+			if (far - near < 8f)
+				return;
+
+			Vector2 origin = HeadPosition();
+			Vector2 dir = rotation.ToRotationVector2();
+			for (float distance = near; distance < far; distance += 28f) {
+				Dust mote = Dust.NewDustDirect(origin + dir * distance, 0, 0, DustID.IceTorch);
+				mote.noGravity = true;
+				mote.velocity = dir * 0.4f;
+				mote.scale = 0.9f;
+				mote.noLight = false;
+			}
+		}
+
 		// Head centroid on the unflipped sheet, measured from the feet where PreDraw anchors the sprite.
-		private Vector2 HeadPosition() {
+		public Vector2 HeadPosition() {
 			Vector2 offset = new Vector2(-1.5f, -99f) * NPC.scale;
 			if (NPC.spriteDirection > 0)
 				offset.X = -offset.X;

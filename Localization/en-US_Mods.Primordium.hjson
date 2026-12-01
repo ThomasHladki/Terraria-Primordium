@@ -127,7 +127,7 @@ NPCs: {
 
 	LuminousAnomaly: {
 		DisplayName: Luminous Anomaly
-		Bestiary: A rift-born figure that never finished forming. It slips through stone, frays out of sight, and throws bolts of cyan energy.
+		Bestiary: A rift-born figure that never finished forming. It slips through stone, frays out of sight, throws bolts of cyan energy, and cuts a slow beam from its head.
 	}
 
 	CyberZombie: {
@@ -142,6 +142,7 @@ Projectiles: {
 	CyberZombieLaser.DisplayName: Cyber Laser
 	GloomlightGlobule.DisplayName: Gloomlight Globule
 	LuminousAnomalyBolt.DisplayName: Luminous Bolt
+	LuminousAnomalyLaser.DisplayName: Luminous Beam
 }
 
 Buffs: {
