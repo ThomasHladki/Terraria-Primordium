@@ -221,7 +221,10 @@ namespace Primordium.Content.NPCs
 			TryShoot(player);
 
 			NPC.ai[1]++;
-			if (NPC.ai[1] < MathHelper.Lerp(260f, 80f, Unstable))
+			float blinkInterval = MathHelper.Lerp(260f, 80f, Unstable);
+			if (NPC.life * 2 < NPC.lifeMax)
+				blinkInterval *= 0.5f;
+			if (NPC.ai[1] < blinkInterval)
 				return;
 
 			SetPhase(PhaseFadeOut);
@@ -230,7 +233,14 @@ namespace Primordium.Content.NPCs
 		}
 
 		private void TryShoot(Player player) {
-			float interval = MathHelper.Lerp(210f, 105f, Unstable);
+			const float FullInterval = 210f;
+			float interval = MathHelper.Lerp(FullInterval, FullInterval * 0.5f, Unstable);
+			if (Main.expertMode) {
+				float hurt = 1f - NPC.life / (float)System.Math.Max(1, NPC.lifeMax);
+				float progress = MathHelper.Clamp(hurt / 0.9f, 0f, 1f);
+				interval = MathHelper.Lerp(FullInterval, FullInterval / 2.5f, progress);
+			}
+
 			NPC.ai[3]++;
 			bool charging = NPC.ai[3] > interval - 30f;
 			if (!Main.dedServ && charging)
