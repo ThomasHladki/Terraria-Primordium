@@ -28,7 +28,7 @@ namespace Primordium.Content.NPCs
 		private const int PhaseLaser = 4;
 
 		private const int LaserInterval = 600;
-		private const int LaserTelegraphTicks = 60;
+		private const int LaserWindupTicks = 90;
 
 		private const int FadeOutTicks = 24;
 		private const int GoneTicks = 12;
@@ -135,8 +135,7 @@ namespace Primordium.Content.NPCs
 				NPC.scale,
 				effects,
 				0f);
-			if ((int)NPC.ai[0] == PhaseLaser && NPC.ai[1] < LaserTelegraphTicks && laserLocked)
-				LuminousAnomalyLaser.DrawTelegraph(HeadPosition(), laserAim - laserSign * (LuminousAnomalyLaser.Arc * 0.5f));
+			DrawBeamWindup(spriteBatch, screenPos);
 			return false;
 		}
 
@@ -200,8 +199,17 @@ namespace Primordium.Content.NPCs
 				SpawnMotes(1 + (int)(unstable * 3f));
 			else if (phase == PhaseFadeOut || phase == PhaseFadeIn)
 				SpawnMotes(3 + (int)(unstable * 4f));
-			else if (phase == PhaseLaser)
-				Lighting.AddLight(HeadPosition(), 0.2f, 0.7f, 0.9f);
+			else if (phase == PhaseLaser) {
+				if (NPC.ai[1] < LaserWindupTicks) {
+					float build = NPC.ai[1] / (float)LaserWindupTicks;
+					Lighting.AddLight(HeadPosition(), 0.12f + build * 0.3f, 0.4f + build * 0.5f, 0.55f + build * 0.45f);
+					if (NPC.ai[1] % 4f == 0f)
+						SpawnBeamWindupDust(build);
+				}
+				else {
+					Lighting.AddLight(HeadPosition(), 0.2f, 0.7f, 0.9f);
+				}
+			}
 		}
 
 		private bool CanFight(Player player) {
@@ -217,6 +225,8 @@ namespace Primordium.Content.NPCs
 			if (NPC.ai[2] >= LaserInterval && (int)NPC.ai[2] % LaserInterval == 0) {
 				laserLocked = false;
 				NPC.velocity = Vector2.Zero;
+				if (Main.netMode != NetmodeID.MultiplayerClient)
+					NPC.ai[3] = Main.rand.NextBool() ? 1f : -1f;
 				SetPhase(PhaseLaser);
 				return;
 			}
@@ -302,21 +312,13 @@ namespace Primordium.Content.NPCs
 				if (toPlayer.LengthSquared() < 1f)
 					toPlayer = new Vector2(NPC.direction, -0.15f);
 				laserAim = toPlayer.ToRotation();
-				laserSign = ((int)NPC.ai[2] / LaserInterval) % 2 == 0 ? 1f : -1f;
+				laserSign = NPC.ai[3] < 0f ? -1f : 1f;
 				laserLocked = true;
 			}
 
 			NPC.ai[1]++;
 			float startAngle = laserAim - laserSign * (LuminousAnomalyLaser.Arc * 0.5f);
-			if (NPC.ai[1] < LaserTelegraphTicks) {
-				if (!Main.dedServ && NPC.ai[1] % 5f == 0f)
-					SpawnBeamDust(startAngle);
-				if (NPC.ai[1] == 1f && !Main.dedServ)
-					SoundEngine.PlaySound(SoundID.Item15 with { Volume = 0.55f, Pitch = 0.2f }, HeadPosition());
-				return;
-			}
-
-			if (NPC.ai[1] == LaserTelegraphTicks && Main.netMode != NetmodeID.MultiplayerClient) {
+			if (NPC.ai[1] == LaserWindupTicks && Main.netMode != NetmodeID.MultiplayerClient) {
 				int damage = System.Math.Max(1, NPC.damage * ClassicLaserDamage / ClassicContactDamage);
 				CombatUtilities.SpawnServerProjectile(
 					NPC.GetSource_FromAI(),
@@ -330,23 +332,10 @@ namespace Primordium.Content.NPCs
 					startAngle);
 			}
 
-			if (NPC.ai[1] >= LaserTelegraphTicks + LuminousAnomalyLaser.SweepTicks + 2)
+			if (NPC.ai[1] >= LaserWindupTicks + LuminousAnomalyLaser.SweepTicks + 2) {
+				NPC.ai[3] = 0f;
+				laserLocked = false;
 				SetPhase(PhaseManifest);
-		}
-
-		private void SpawnBeamDust(float rotation) {
-			LuminousAnomalyLaser.BeamSpan(HeadPosition(), rotation, LuminousAnomalyLaser.MaxLength, out float near, out float far);
-			if (far - near < 8f)
-				return;
-
-			Vector2 origin = HeadPosition();
-			Vector2 dir = rotation.ToRotationVector2();
-			for (float distance = near; distance < far; distance += 28f) {
-				Dust mote = Dust.NewDustDirect(origin + dir * distance, 0, 0, DustID.IceTorch);
-				mote.noGravity = true;
-				mote.velocity = dir * 0.4f;
-				mote.scale = 0.9f;
-				mote.noLight = false;
 			}
 		}
 
@@ -359,13 +348,79 @@ namespace Primordium.Content.NPCs
 			return NPC.Bottom + new Vector2(0f, NPC.gfxOffY) + offset;
 		}
 
+		private void DrawBeamWindup(SpriteBatch spriteBatch, Vector2 screenPos) {
+			if ((int)NPC.ai[0] != PhaseLaser || NPC.ai[1] >= LaserWindupTicks || Main.dedServ)
+				return;
+
+			float build = NPC.ai[1] / (float)LaserWindupTicks;
+			Vector2 head = HeadPosition() - screenPos;
+			const int lineCount = 12;
+			float orbit = MathHelper.Lerp(132f, 44f, build);
+			Color lineColor = Color.White * (0.3f + build * 0.55f);
+
+			spriteBatch.End();
+			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
+			for (int i = 0; i < lineCount; i++) {
+				float angle = i * MathHelper.TwoPi / lineCount + NPC.ai[1] * 0.05f;
+				Vector2 outer = head + angle.ToRotationVector2() * orbit;
+				Vector2 inner = Vector2.Lerp(outer, head, MathHelper.Clamp(build * 1.08f, 0f, 0.96f));
+				DrawWindupLine(spriteBatch, outer, inner, lineColor, MathHelper.Lerp(1f, 1.6f, build));
+			}
+
+			Texture2D pixel = TextureAssets.MagicPixel.Value;
+			Vector2 pixelOrigin = new Vector2(0.5f, 0.5f);
+			Rectangle unit = new Rectangle(0, 0, 1, 1);
+			float core = MathHelper.Lerp(5f, 26f, build) * (NPC.scale / BodyScale);
+			spriteBatch.Draw(pixel, head, unit, Color.White * (0.18f + build * 0.22f), 0f, pixelOrigin, core * 2.2f, SpriteEffects.None, 0f);
+			spriteBatch.Draw(pixel, head, unit, Color.White * (0.35f + build * 0.45f), 0f, pixelOrigin, core, SpriteEffects.None, 0f);
+			spriteBatch.Draw(pixel, head, unit, Color.White * (0.55f + build * 0.4f), 0f, pixelOrigin, core * 0.45f, SpriteEffects.None, 0f);
+			spriteBatch.End();
+			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
+		}
+
+		private static void DrawWindupLine(SpriteBatch spriteBatch, Vector2 start, Vector2 end, Color color, float thickness) {
+			Vector2 edge = end - start;
+			float length = edge.Length();
+			if (length < 2f)
+				return;
+
+			Texture2D pixel = TextureAssets.MagicPixel.Value;
+			spriteBatch.Draw(pixel, start, new Rectangle(0, 0, 1, 1), color, edge.ToRotation(), Vector2.Zero, new Vector2(length, thickness), SpriteEffects.None, 0f);
+		}
+
+		private void SpawnBeamWindupDust(float build) {
+			Vector2 head = HeadPosition();
+			float orbit = MathHelper.Lerp(124f, 22f, build);
+			float angle = Main.rand.NextFloat(MathHelper.TwoPi);
+			Vector2 spawn = head + angle.ToRotationVector2() * orbit;
+			Vector2 toHead = head - spawn;
+			if (toHead.LengthSquared() < 1f)
+				return;
+
+			Dust streak = Dust.NewDustDirect(spawn, 0, 0, DustID.IceTorch, newColor: Color.White);
+			streak.noGravity = true;
+			streak.velocity = Vector2.Normalize(toHead) * MathHelper.Lerp(2.4f, 7.5f, build);
+			streak.scale = MathHelper.Lerp(0.65f, 1.15f, build);
+			streak.fadeIn = 0.2f;
+
+			if (Main.rand.NextBool(3)) {
+				Dust bloom = Dust.NewDustDirect(head, 0, 0, DustID.IceTorch, newColor: Color.White);
+				bloom.noGravity = true;
+				bloom.velocity = Main.rand.NextVector2Circular(0.35f, 0.35f);
+				bloom.scale = MathHelper.Lerp(0.55f, 1.9f, build);
+				bloom.alpha = (int)MathHelper.Lerp(220, 60, build);
+			}
+		}
+
 		private void SpawnChargeDust() {
 			Vector2 head = HeadPosition();
-			Dust mote = Dust.NewDustDirect(head, 0, 0, DustID.IceTorch);
+			Color charge = new Color(72, 220, 255);
+			Dust mote = Dust.NewDustDirect(head, 0, 0, DustID.IceTorch, newColor: charge);
 			mote.noGravity = true;
 			mote.velocity = Main.rand.NextVector2Circular(1.6f, 1.6f);
 			mote.scale = 1.35f;
 			mote.position = head + Main.rand.NextVector2Circular(10f, 8f);
+			mote.color = Color.Lerp(charge, new Color(180, 255, 255), Main.rand.NextFloat(0.25f, 0.55f));
 		}
 
 		private void AdvanceFadeOut() {

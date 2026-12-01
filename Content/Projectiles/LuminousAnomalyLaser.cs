@@ -16,10 +16,10 @@ namespace Primordium.Content.Projectiles
 	{
 		public const int SweepTicks = 140;
 		public const float MaxLength = 960f;
-		public const float Arc = MathHelper.PiOver4;
+		public static readonly float Arc = MathHelper.ToRadians(55f);
 
 		private const int FrameCount = 4;
-		private const float HitThickness = 16f;
+		private const float HitThickness = 4f;
 
 		public override void SetStaticDefaults() {
 			Main.projFrames[Type] = FrameCount;
@@ -103,19 +103,11 @@ namespace Primordium.Content.Projectiles
 			float scroll = (SweepTicks - Projectile.timeLeft) * 5f;
 			Main.spriteBatch.End();
 			Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
-			DrawBeam(Projectile.Center, Projectile.rotation, near, far, scroll, Projectile.frame, new Color(90, 230, 255), 1.35f);
-			DrawBeam(Projectile.Center, Projectile.rotation, near, far, scroll * 1.4f, Projectile.frame, new Color(245, 255, 255), 0.55f);
+			DrawBeam(Projectile.Center, Projectile.rotation, near, far, scroll, Projectile.frame, new Color(90, 230, 255), 0.68f);
+			DrawBeam(Projectile.Center, Projectile.rotation, near, far, scroll * 1.4f, Projectile.frame, new Color(245, 255, 255), 0.28f);
 			Main.spriteBatch.End();
 			Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
 			return false;
-		}
-
-		public static void DrawTelegraph(Vector2 origin, float rotation) {
-			BeamSpan(origin, rotation, MaxLength, out float near, out float far);
-			if (far - near < 8f)
-				return;
-
-			DrawBeam(origin, rotation, near, far, 0f, 0, new Color(140, 230, 255) * 0.45f, 0.55f);
 		}
 
 		public static void BeamSpan(Vector2 origin, float rotation, float maxLength, out float near, out float far) {
@@ -176,7 +168,7 @@ namespace Primordium.Content.Projectiles
 			Vector2 direction = rotation.ToRotationVector2();
 			float tile = texture.Width;
 			float start = near + (scroll % tile);
-			for (float distance = start; distance < far; distance += tile) {
+			for (float distance = start; distance < far - thickness * 2f; distance += tile) {
 				float scaleX = System.Math.Min(1f, (far - distance) / tile);
 				if (scaleX <= 0.02f)
 					continue;
@@ -187,6 +179,17 @@ namespace Primordium.Content.Projectiles
 
 			Vector2 flare = origin + direction * near - Main.screenPosition;
 			Main.spriteBatch.Draw(texture, flare, source, color, rotation, new Vector2(frameHeight / 2f, frameHeight / 2f), thickness * 1.15f, SpriteEffects.None, 0f);
+			DrawRoundedBeamEnd(texture, origin + direction * far - Main.screenPosition, source, frameHeight, color, thickness);
+		}
+
+		private static void DrawRoundedBeamEnd(Texture2D texture, Vector2 tip, Rectangle source, int frameHeight, Color color, float thickness) {
+			int capSize = System.Math.Min(texture.Width, frameHeight);
+			Rectangle cap = new Rectangle(source.X, source.Y, capSize, capSize);
+			Vector2 capOrigin = cap.Size() / 2f;
+			float radius = thickness * 0.92f;
+			Main.spriteBatch.Draw(texture, tip, cap, color * 0.65f, 0f, capOrigin, radius * 1.55f, SpriteEffects.None, 0f);
+			Main.spriteBatch.Draw(texture, tip, cap, color, 0f, capOrigin, radius, SpriteEffects.None, 0f);
+			Main.spriteBatch.Draw(texture, tip, cap, Color.White * 0.8f, 0f, capOrigin, radius * 0.42f, SpriteEffects.None, 0f);
 		}
 	}
 }
