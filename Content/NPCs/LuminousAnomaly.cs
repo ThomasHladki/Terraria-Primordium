@@ -12,6 +12,7 @@ using Terraria.GameContent.Bestiary;
 using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
 using Terraria.ModLoader;
+using ReLogic.Utilities;
 
 namespace Primordium.Content.NPCs
 {
@@ -28,7 +29,7 @@ namespace Primordium.Content.NPCs
 		private const int PhaseLaser = 4;
 
 		private const int LaserInterval = 600;
-		private const int LaserWindupTicks = 90;
+		private const int LaserWindupTicks = 120;
 
 		private const int FadeOutTicks = 24;
 		private const int GoneTicks = 12;
@@ -38,15 +39,23 @@ namespace Primordium.Content.NPCs
 		private const float BodyScale = 1.85f;
 
 		// Classic numbers. Expert and Master scale life through balance, and the bolt uses the same ratio as contact damage.
-		private const int ClassicContactDamage = 54;
-		private const int ClassicBoltDamage = 36;
-		private const int ClassicLaserDamage = 42;
+		private const int ClassicContactDamage = 44;
+		private const int ClassicBoltDamage = 32;
+		private const int ClassicLaserDamage = 40;
 
 
 		private int contactDamage = -1;
 		private float laserAim;
 		private float laserSign;
 		private bool laserLocked;
+		private SlotId beamLoopSlot = SlotId.Invalid;
+
+		private static readonly SoundStyle BeamAttackLoop = SoundID.Item93 with {
+			IsLooped = true,
+			Volume = 0.5f,
+			Pitch = -0.05f,
+			MaxInstances = 1
+		};
 
 		public bool ChannelingBeam => (int)NPC.ai[0] == PhaseLaser;
 
@@ -66,7 +75,7 @@ namespace Primordium.Content.NPCs
 			NPC.height = 88;
 			NPC.damage = ClassicContactDamage;
 			NPC.defense = 24;
-			NPC.lifeMax = 9000;
+			NPC.lifeMax = 7000;
 			NPC.HitSound = SoundID.NPCHit1;
 			NPC.DeathSound = SoundID.NPCDeath6;
 			NPC.value = Item.buyPrice(gold: 2);
@@ -200,6 +209,7 @@ namespace Primordium.Content.NPCs
 			else if (phase == PhaseFadeOut || phase == PhaseFadeIn)
 				SpawnMotes(3 + (int)(unstable * 4f));
 			else if (phase == PhaseLaser) {
+				UpdateBeamAttackSound();
 				if (NPC.ai[1] < LaserWindupTicks) {
 					float build = NPC.ai[1] / (float)LaserWindupTicks;
 					Lighting.AddLight(HeadPosition(), 0.12f + build * 0.3f, 0.4f + build * 0.5f, 0.55f + build * 0.45f);
@@ -210,6 +220,13 @@ namespace Primordium.Content.NPCs
 					Lighting.AddLight(HeadPosition(), 0.2f, 0.7f, 0.9f);
 				}
 			}
+			else {
+				StopBeamAttackSound();
+			}
+		}
+
+		public override void OnKill() {
+			StopBeamAttackSound();
 		}
 
 		private bool CanFight(Player player) {
@@ -241,6 +258,8 @@ namespace Primordium.Content.NPCs
 				hover += new Vector2((float)System.Math.Cos(angle) * radiusX, -20f + (float)System.Math.Sin(angle * 0.8f) * radiusY);
 				speed = MathHelper.Lerp(2.6f, 4.8f, Unstable);
 			}
+
+			speed *= EnrageSpeedMultiplier;
 
 			Vector2 toHover = hover - NPC.Center;
 			Vector2 desired = toHover.LengthSquared() < 144f ? Vector2.Zero : Vector2.Normalize(toHover) * speed;
@@ -299,6 +318,23 @@ namespace Primordium.Content.NPCs
 			CombatUtilities.SpawnServerProjectile(NPC.GetSource_FromAI(), muzzle, velocity, ModContent.ProjectileType<LuminousAnomalyBolt>(), damage, 2f);
 		}
 
+		private void UpdateBeamAttackSound() {
+			Vector2 head = HeadPosition();
+			if (beamLoopSlot == SlotId.Invalid || !SoundEngine.TryGetActiveSound(beamLoopSlot, out ActiveSound sound) || !sound.IsPlaying)
+				beamLoopSlot = SoundEngine.PlaySound(BeamAttackLoop, head);
+			else
+				sound.Position = head;
+		}
+
+		private void StopBeamAttackSound() {
+			if (beamLoopSlot == SlotId.Invalid)
+				return;
+
+			if (SoundEngine.TryGetActiveSound(beamLoopSlot, out ActiveSound sound))
+				sound.Stop();
+			beamLoopSlot = SlotId.Invalid;
+		}
+
 		private void AdvanceLaser(Player player) {
 			NPC.alpha = 0;
 			NPC.dontTakeDamage = false;
@@ -332,7 +368,7 @@ namespace Primordium.Content.NPCs
 					startAngle);
 			}
 
-			if (NPC.ai[1] >= LaserWindupTicks + LuminousAnomalyLaser.SweepTicks + 2) {
+			if (NPC.ai[1] >= LaserWindupTicks + LuminousAnomalyLaser.TotalTicks + 2) {
 				NPC.ai[3] = 0f;
 				laserLocked = false;
 				SetPhase(PhaseManifest);
@@ -492,6 +528,20 @@ namespace Primordium.Content.NPCs
 		}
 
 		private float Unstable => MathHelper.Clamp(1f - NPC.life / (float)System.Math.Max(1, NPC.lifeMax), 0f, 1f);
+
+		private float EnrageSpeedMultiplier {
+			get {
+				float multiplier = 1f;
+				float lifeRatio = NPC.life / (float)System.Math.Max(1, NPC.lifeMax);
+                
+				if (lifeRatio <= 0.5f)
+					multiplier *= 1.35f;
+				if (Main.expertMode && lifeRatio <= 0.25f)
+                    multiplier = 2f;
+					
+				return multiplier;
+			}
+		}
 
 		private void SpawnMotes(int count) {
 			for (int i = 0; i < count; i++) {

@@ -14,9 +14,11 @@ namespace Primordium.Content.Projectiles
 	/// </summary>
 	public class LuminousAnomalyLaser : ModProjectile
 	{
+		public const int HoldTicks = 60;
 		public const int SweepTicks = 140;
+		public const int TotalTicks = HoldTicks + SweepTicks;
 		public const float MaxLength = 960f;
-		public static readonly float Arc = MathHelper.ToRadians(55f);
+		public static readonly float Arc = MathHelper.ToRadians(50f);
 
 		private const int FrameCount = 4;
 		private const float HitThickness = 4f;
@@ -33,7 +35,7 @@ namespace Primordium.Content.Projectiles
 			Projectile.tileCollide = false;
 			Projectile.ignoreWater = true;
 			Projectile.penetrate = -1;
-			Projectile.timeLeft = SweepTicks;
+			Projectile.timeLeft = TotalTicks;
 			Projectile.alpha = 0;
 		}
 
@@ -45,18 +47,20 @@ namespace Primordium.Content.Projectiles
 			}
 
 			Projectile.Center = anomaly.HeadPosition();
-			float progress = (SweepTicks - Projectile.timeLeft) / (float)SweepTicks;
-			Projectile.rotation = Projectile.ai[2] + Projectile.ai[1] * Arc * progress;
-			Projectile.frame = ((SweepTicks - Projectile.timeLeft) / 5) % FrameCount;
+			int elapsed = TotalTicks - Projectile.timeLeft;
+			Projectile.rotation = Projectile.ai[2];
+			if (elapsed > HoldTicks) {
+				float sweep = MathHelper.Clamp((elapsed - HoldTicks) / (float)SweepTicks, 0f, 1f);
+				Projectile.rotation += Projectile.ai[1] * Arc * sweep;
+			}
+
+			Projectile.frame = (elapsed / 5) % FrameCount;
 			BeamSpan(Projectile.Center, Projectile.rotation, MaxLength, out float near, out float far);
 			Projectile.localAI[0] = near;
 			Projectile.localAI[1] = far;
 
 			if (Main.dedServ)
 				return;
-
-			if (Projectile.timeLeft == SweepTicks)
-				SoundEngine.PlaySound(SoundID.Item33 with { Volume = 0.7f, Pitch = 0.25f }, Projectile.Center);
 
 			if (far - near < 8f)
 				return;
@@ -100,7 +104,7 @@ namespace Primordium.Content.Projectiles
 			if (far - near < 8f)
 				return false;
 
-			float scroll = (SweepTicks - Projectile.timeLeft) * 5f;
+			float scroll = (TotalTicks - Projectile.timeLeft) * 5f;
 			Main.spriteBatch.End();
 			Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
 			DrawBeam(Projectile.Center, Projectile.rotation, near, far, scroll, Projectile.frame, new Color(90, 230, 255), 0.68f);
