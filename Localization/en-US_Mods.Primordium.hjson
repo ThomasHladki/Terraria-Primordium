@@ -50,6 +50,11 @@ Items: {
 		Tooltip: ""
 	}
 
+	LuminousAnomalyTrophy: {
+		DisplayName: Luminous Anomaly Trophy
+		Tooltip: ""
+	}
+
 	LumenTorch: {
 		DisplayName: Lumen Torch
 		Tooltip: Can be placed in water
