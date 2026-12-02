@@ -55,7 +55,7 @@ namespace Primordium.Common.Players
 
 		public void OnFracturecasterShot(ref int type) {
 			fractureShots++;
-			if (fractureShots % 6 != 0)
+			if (fractureShots % 3 != 0)
 				return;
 
 			type = ModContent.ProjectileType<FracturecasterRound>();

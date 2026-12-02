@@ -74,7 +74,7 @@ Items: {
 		Tooltip:
 			'''
 			Alien crystal pieces orbit a luminous firing chamber
-			Every sixth shot becomes an unstable crystalline round that shatters into short-ranged shards on impact
+			Every third shot becomes an unstable crystalline round that shatters into short-ranged shards on impact
 			'''
 	}
 

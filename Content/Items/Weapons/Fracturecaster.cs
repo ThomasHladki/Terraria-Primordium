@@ -10,8 +10,8 @@ namespace Primordium.Content.Items.Weapons
 	public class Fracturecaster : ModItem
 	{
 		public override void SetDefaults() {
-			Item.width = 48;
-			Item.height = 24;
+			Item.width = 92;
+			Item.height = 32;
 			Item.damage = 52;
 			Item.DamageType = DamageClass.Ranged;
 			Item.useTime = 9;

@@ -1,7 +1,9 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Primordium.Common.Utilities;
 using Terraria;
 using Terraria.Audio;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 
@@ -11,6 +13,10 @@ namespace Primordium.Content.Projectiles
 	{
 		private const float TwinOffset = 16f;
 		private const float SpiralSpeed = 0.22f;
+
+		public override void SetStaticDefaults() {
+			Main.projFrames[Type] = 1;
+		}
 
 		public override void SetDefaults() {
 			Projectile.width = 18;
@@ -34,13 +40,40 @@ namespace Primordium.Content.Projectiles
 			if (Main.dedServ)
 				return;
 
-			Lighting.AddLight(Projectile.Center, 0.1f, 0.35f, 0.5f);
-			if (Main.rand.NextBool(3)) {
-				Dust mote = Dust.NewDustDirect(Projectile.position, Projectile.width, Projectile.height, DustID.Shadowflame);
+			float pulse = 0.65f + 0.35f * System.MathF.Abs(System.MathF.Sin(Projectile.ai[1] * 0.45f));
+			Lighting.AddLight(Projectile.Center, 0.08f + pulse * 0.12f, 0.28f + pulse * 0.35f, 0.45f + pulse * 0.4f);
+			if (Main.rand.NextBool(2)) {
+				Dust mote = Dust.NewDustDirect(Projectile.position, Projectile.width, Projectile.height, DustID.IceTorch);
 				mote.noGravity = true;
-				mote.velocity *= 0.2f;
-				mote.scale = 0.85f;
+				mote.velocity = Projectile.velocity * -0.05f + Main.rand.NextVector2Circular(0.6f, 0.6f);
+				mote.scale = 0.7f + pulse * 0.35f;
+				mote.color = Color.Lerp(new Color(80, 230, 255), new Color(190, 255, 255), pulse);
 			}
+			if (Main.rand.NextBool(5)) {
+				Dust spark = Dust.NewDustDirect(Projectile.Center, 0, 0, DustID.Shadowflame);
+				spark.noGravity = true;
+				spark.velocity = Main.rand.NextVector2Circular(1.6f, 1.6f);
+				spark.scale = 0.7f;
+			}
+		}
+
+		public override bool PreDraw(ref Color lightColor) {
+			Texture2D texture = TextureAssets.Projectile[Type].Value;
+			Rectangle frame = texture.Frame(1, Main.projFrames[Type]);
+			Vector2 origin = frame.Size() / 2f;
+			Vector2 position = Projectile.Center - Main.screenPosition;
+			float pulse = 0.88f + 0.14f * System.MathF.Sin(Projectile.ai[1] * 0.5f);
+			float flicker = 0.75f + 0.25f * System.MathF.Abs(System.MathF.Sin(Projectile.ai[1] * 1.3f));
+
+			Main.spriteBatch.Draw(texture, position, frame, new Color(210, 255, 255, 220), Projectile.rotation, origin, pulse, SpriteEffects.None, 0f);
+
+			Main.spriteBatch.End();
+			Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
+			Main.spriteBatch.Draw(texture, position, frame, new Color(90, 230, 255) * (0.28f + flicker * 0.22f), Projectile.rotation, origin, pulse * 1.28f, SpriteEffects.None, 0f);
+			Main.spriteBatch.Draw(texture, position, frame, new Color(245, 255, 255) * (0.35f * flicker), -Projectile.rotation * 0.5f, origin, pulse * 0.62f, SpriteEffects.None, 0f);
+			Main.spriteBatch.End();
+			Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
+			return false;
 		}
 
 		public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone) => Collapse();
@@ -88,7 +121,5 @@ namespace Primordium.Content.Projectiles
 
 			SoundEngine.PlaySound(SoundID.Item8 with { Volume = 0.45f, Pitch = -0.1f }, Projectile.Center);
 		}
-
-		public override Color? GetAlpha(Color lightColor) => new Color(210, 255, 255, 220);
 	}
 }

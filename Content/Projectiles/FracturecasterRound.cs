@@ -10,7 +10,7 @@ namespace Primordium.Content.Projectiles
 	public class FracturecasterRound : ModProjectile
 	{
 		public override void SetDefaults() {
-			Projectile.width = 12;
+			Projectile.width = 40;
 			Projectile.height = 12;
 			Projectile.friendly = true;
 			Projectile.DamageType = DamageClass.Ranged;
@@ -21,6 +21,8 @@ namespace Primordium.Content.Projectiles
 		}
 
 		public override void AI() {
+			if (Projectile.velocity.LengthSquared() > 0.01f)
+				Projectile.rotation = Projectile.velocity.ToRotation();
 			if (Main.dedServ)
 				return;
 
@@ -84,7 +86,5 @@ namespace Primordium.Content.Projectiles
 				shard.velocity = Main.rand.NextVector2Circular(3.2f, 3.2f);
 			}
 		}
-
-		public override Color? GetAlpha(Color lightColor) => new Color(180, 255, 255);
 	}
 }
