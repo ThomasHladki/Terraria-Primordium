@@ -101,6 +101,16 @@ Items: {
 			'''
 	}
 
+	AnomalousHeart: {
+		DisplayName: Anomalous Heart
+		Tooltip:
+			'''
+			Taking damage summons three orbiting Lumenstone fragments
+			The fragments damage nearby enemies for 8 seconds
+			25 second cooldown
+			'''
+	}
+
 	Glowfin: {
 		DisplayName: Glowfin
 		Tooltip: Its fins still glow faintly
@@ -175,6 +185,7 @@ Projectiles: {
 	GloomlightGlobule.DisplayName: Gloomlight Globule
 	LuminousAnomalyBolt.DisplayName: Luminous Bolt
 	AnomalysEdgeFragment.DisplayName: Stone Fragment
+	AnomalousHeartFragment.DisplayName: Lumenstone Fragment
 	FracturecasterRound.DisplayName: Crystal Round
 	FracturecasterShard.DisplayName: Crystal Shard
 	RiftConduitOrb.DisplayName: Rift Orb

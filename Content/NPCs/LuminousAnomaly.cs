@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Primordium.Common.Utilities;
 using Primordium.Content.Biomes;
+using Primordium.Content.Items.Accessories;
 using Primordium.Content.Items.Materials;
 using Primordium.Content.Items.Placeable;
 using Primordium.Content.Items.Weapons;
@@ -115,6 +116,7 @@ namespace Primordium.Content.NPCs
 			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<Fracturecaster>(), 3));
 			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<RiftConduit>(), 3));
 			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<LuminousAnomalyTrophy>(), 10));
+			npcLoot.Add(new CommonDrop(ModContent.ItemType<AnomalousHeart>(), 100, 1, 1, 15));
 		}
 
 		public override void FindFrame(int frameHeight) {
