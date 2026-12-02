@@ -60,6 +60,33 @@ Items: {
 		Tooltip: Fires a slow globule that bursts into a small electric pulse on impact
 	}
 
+	AnomalysEdge: {
+		DisplayName: Anomaly's Edge
+		Tooltip:
+			'''
+			Every third swing launches a short arc of lumenstone fragments
+			The blade soon pulls itself back together through unstable energy
+			'''
+	}
+
+	Fracturecaster: {
+		DisplayName: Fracturecaster
+		Tooltip:
+			'''
+			Alien crystal pieces orbit a luminous firing chamber
+			Every sixth shot becomes an unstable crystalline round that shatters into short-ranged shards on impact
+			'''
+	}
+
+	RiftConduit: {
+		DisplayName: Otherworldly Conduit
+		Tooltip:
+			'''
+			Fires twin orbs that spiral around one another
+			On impact they collapse into a brief dimensional distortion that damages nearby foes
+			'''
+	}
+
 	JellyheartPendant: {
 		DisplayName: Jellyheart Pendant
 		Tooltip:
@@ -142,6 +169,11 @@ Projectiles: {
 	CyberZombieLaser.DisplayName: Cyber Laser
 	GloomlightGlobule.DisplayName: Gloomlight Globule
 	LuminousAnomalyBolt.DisplayName: Luminous Bolt
+	AnomalysEdgeFragment.DisplayName: Stone Fragment
+	FracturecasterRound.DisplayName: Crystal Round
+	FracturecasterShard.DisplayName: Crystal Shard
+	RiftConduitOrb.DisplayName: Rift Orb
+	RiftConduitDistortion.DisplayName: Rift Distortion
 	LuminousAnomalyLaser.DisplayName: Luminous Beam
 }
 
