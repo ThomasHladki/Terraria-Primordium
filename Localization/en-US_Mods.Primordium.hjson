@@ -45,6 +45,11 @@ Items: {
 		Tooltip: A sliver of cavern crystal that holds a faint light
 	}
 
+	AnomalousFragment: {
+		DisplayName: Anomalous Fragments
+		Tooltip: Lumenstone shot through with cyan and violet veins
+	}
+
 	LuminousLantern: {
 		DisplayName: Luminous Lantern
 		Tooltip: ""

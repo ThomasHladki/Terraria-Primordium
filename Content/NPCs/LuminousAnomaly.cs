@@ -112,6 +112,7 @@ namespace Primordium.Content.NPCs
 
 		public override void ModifyNPCLoot(NPCLoot npcLoot) {
 			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<LumenShard>(), 1, 8, 14));
+			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<AnomalousFragment>(), 1, 16, 27));
 			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<AnomalysEdge>(), 3));
 			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<Fracturecaster>(), 3));
 			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<RiftConduit>(), 3));
