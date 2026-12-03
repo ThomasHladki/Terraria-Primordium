@@ -10,10 +10,10 @@ namespace Primordium.Content.Items.Weapons
 		public override void SetDefaults() {
 			Item.width = 48;
 			Item.height = 48;
-			Item.damage = 61;
+			Item.damage = 55;
 			Item.DamageType = DamageClass.Melee;
-			Item.useTime = 20;
-			Item.useAnimation = 20;
+			Item.useTime = 27;
+			Item.useAnimation = 27;
 			Item.useStyle = ItemUseStyleID.Swing;
 			Item.knockBack = 6.5f;
 			Item.autoReuse = true;

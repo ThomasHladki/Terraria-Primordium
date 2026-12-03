@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -8,7 +9,8 @@ namespace Primordium.Content.Projectiles
 	public class RiftboundCrystal : ModProjectile
 	{
 		private const float OrbitRadius = 58f;
-		private const float OrbitStep = 0.035f;
+
+		private static readonly float[] OrbitSteps = { 0.022f, 0.034f, 0.049f, 0.066f };
 
 		public override void SetStaticDefaults() {
 			Main.projFrames[Type] = 1;
@@ -38,11 +40,14 @@ namespace Primordium.Content.Projectiles
 			if (!homing) {
 				Projectile.friendly = false;
 				Projectile.velocity = Vector2.Zero;
-				Projectile.ai[1] = MathHelper.Clamp((float)System.Math.Round(Projectile.ai[1]), 0f, 3f);
-				float angle = Projectile.ai[1] * MathHelper.TwoPi / 4f + Projectile.localAI[0];
-				Projectile.localAI[0] += OrbitStep;
+				int slot = (int)MathHelper.Clamp((float)System.Math.Round(Projectile.ai[1]), 0f, OrbitSteps.Length - 1);
+				Projectile.ai[1] = slot;
+				float angle = slot * MathHelper.TwoPi / OrbitSteps.Length + Projectile.localAI[0];
+				Projectile.localAI[0] += OrbitSteps[slot];
 				Projectile.Center = player.Center + angle.ToRotationVector2() * OrbitRadius;
-				Projectile.rotation += 0.12f;
+				Projectile.rotation += 0.08f + slot * 0.03f;
+				float pulse = 0.5f + 0.5f * MathF.Sin(Main.GlobalTimeWrappedHourly * (3.4f + slot * 0.8f) + slot);
+				Projectile.scale = 0.82f + pulse * 0.42f;
 			}
 			else {
 				Projectile.friendly = true;
@@ -61,12 +66,14 @@ namespace Primordium.Content.Projectiles
 				toTarget.Normalize();
 				Projectile.velocity = Vector2.Lerp(Projectile.velocity, toTarget * 14f, 0.25f);
 				Projectile.rotation = Projectile.velocity.ToRotation() + MathHelper.PiOver2;
+				Projectile.scale = 1f;
 			}
 
 			if (Main.dedServ)
 				return;
 
-			Lighting.AddLight(Projectile.Center, 0.08f, 0.28f, 0.42f);
+			float glow = 0.65f + 0.35f * MathF.Sin(Main.GlobalTimeWrappedHourly * 4f + Projectile.ai[1]);
+			Lighting.AddLight(Projectile.Center, 0.12f * glow, 0.4f * glow, 0.62f * glow);
 			if (Projectile.timeLeft % 5 != 0)
 				return;
 
