@@ -192,6 +192,14 @@ NPCs: {
 		Bestiary: A slime of lumenstone that hops through the Luminous Caverns. Cyan cracks shine through its body.
 	}
 
+	RiftDevourerHead: {
+		DisplayName: Rift Devourer
+		Bestiary: Armored rift-stone wound into a burrowing worm. Cyan cracks burn through its plates as it hunts the Luminous Caverns.
+	}
+
+	RiftDevourerBody.DisplayName: Rift Devourer
+	RiftDevourerTail.DisplayName: Rift Devourer
+
 	Shardling: {
 		DisplayName: Shardling
 		Bestiary: A granite elemental's habit, worn by a body of lumen shards. Only one drifts through the caverns at a time.
