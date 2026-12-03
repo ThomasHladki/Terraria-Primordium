@@ -78,7 +78,7 @@ namespace Primordium.Content.NPCs
 			NPC.height = 88;
 			NPC.damage = ClassicContactDamage;
 			NPC.defense = 24;
-			NPC.lifeMax = 7000;
+			NPC.lifeMax = 8500;
 			NPC.HitSound = SoundID.NPCHit1;
 			NPC.DeathSound = SoundID.NPCDeath6;
 			NPC.value = Item.buyPrice(gold: 2);

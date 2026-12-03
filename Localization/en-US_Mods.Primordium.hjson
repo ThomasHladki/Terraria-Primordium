@@ -50,6 +50,21 @@ Items: {
 		Tooltip: Lumenstone shot through with cyan and violet veins
 	}
 
+	RiftboundVisage: {
+		DisplayName: Riftbound Visage
+		Tooltip: ""
+	}
+
+	RiftboundMantle: {
+		DisplayName: Riftbound Mantle
+		Tooltip: ""
+	}
+
+	RiftboundLeggings: {
+		DisplayName: Riftbound Leggings
+		Tooltip: ""
+	}
+
 	LuminousLantern: {
 		DisplayName: Luminous Lantern
 		Tooltip: ""
@@ -191,6 +206,7 @@ Projectiles: {
 	LuminousAnomalyBolt.DisplayName: Luminous Bolt
 	AnomalysEdgeFragment.DisplayName: Stone Fragment
 	AnomalousHeartFragment.DisplayName: Lumenstone Fragment
+	RiftboundCrystal.DisplayName: Anomalous Crystal
 	FracturecasterRound.DisplayName: Crystal Round
 	FracturecasterShard.DisplayName: Crystal Shard
 	RiftConduitOrb.DisplayName: Rift Orb
@@ -204,6 +220,12 @@ Buffs: {
 		Description: Emitting a gentle light, brighter underwater
 	}
 }
+
+SetBonuses.Riftbound:
+	'''
+	Casting magic manifests orbiting anomalous crystals. At maximum charge, your next successful magic attack sends them converging upon your enemy.
+	Reality fractures beneath the weight of your magic.
+	'''
 
 Biomes: {
 	LuminousCavernsBiome: {
