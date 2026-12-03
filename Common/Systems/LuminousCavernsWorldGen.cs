@@ -79,6 +79,8 @@ namespace Primordium.Common.Systems
 		public override void OnWorldLoad() {
 			// Gem passes run both before and after this biome. A cavern that was saved with those tiles loses them on load.
 			// Mud is replaced the same way, so a cavern saved before that change loses it on the next load.
+			LumenShards.ReframeSavedShards();
+
 			foreach (Rectangle bounds in Locate()) {
 				StripVanillaGemsTouchingBiome(bounds);
 				ReplaceMudTouchingBiome(bounds);
@@ -898,10 +900,10 @@ namespace Primordium.Common.Systems
 							continue;
 						}
 
-						if (!Main.tile[x, y - 1].HasTile && !Main.tile[x, y - 2].HasTile && WorldGen.genRand.NextBool(30)) {
+						if (!Main.tile[x, y - 1].HasTile && WorldGen.genRand.NextBool(20)) {
 							WorldGen.PlaceObject(x, y - 1, shards, mute: true, style: WorldGen.genRand.Next(LumenShards.StyleCount));
 						}
-						else if (!Main.tile[x, y + 1].HasTile && !Main.tile[x, y + 2].HasTile && WorldGen.genRand.NextBool(36)) {
+						else if (!Main.tile[x, y + 1].HasTile && WorldGen.genRand.NextBool(24)) {
 							WorldGen.PlaceObject(x, y + 1, shards, mute: true, style: WorldGen.genRand.Next(LumenShards.StyleCount), alternate: LumenShards.CeilingAlternate);
 						}
 					}

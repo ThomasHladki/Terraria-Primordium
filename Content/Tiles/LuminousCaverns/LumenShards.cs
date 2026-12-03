@@ -12,8 +12,8 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 {
 	public class LumenShards : ModTile
 	{
-		// Each style is a floor crystal followed by its ceiling alternate.
-		public const int StyleCount = 3;
+		// Each style is one floor crystal. The next frame is that crystal's ceiling alternate.
+		public const int StyleCount = 6;
 		public const int CeilingAlternate = 1;
 
 		public override void SetStaticDefaults() {
@@ -27,8 +27,8 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 
 			int[] stone = { ModContent.TileType<Lumenstone>(), ModContent.TileType<LuminousMoss>() };
 
-			TileObjectData.newTile.CopyFrom(TileObjectData.Style1x2);
-			TileObjectData.newTile.CoordinateHeights = new[] { 16, 16 };
+			TileObjectData.newTile.CopyFrom(TileObjectData.Style1x1);
+			TileObjectData.newTile.CoordinateHeights = new[] { 16 };
 			TileObjectData.newTile.AnchorBottom = new AnchorData(AnchorType.SolidTile, 1, 0);
 			TileObjectData.newTile.AnchorValidTiles = stone;
 			TileObjectData.newTile.StyleHorizontal = true;
@@ -54,14 +54,6 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 		}
 
 		public override void ModifyLight(int i, int j, ref float r, ref float g, ref float b) {
-			// The half that touches the stone stays dark. Only the tip glows, and only a little.
-			Tile above = Framing.GetTileSafely(i, j - 1);
-			Tile below = Framing.GetTileSafely(i, j + 1);
-			bool anchored = above.HasTile && IsHost(above.TileType) || below.HasTile && IsHost(below.TileType);
-			if (anchored) {
-				return;
-			}
-
 			r = 0.05f;
 			g = 0.14f;
 			b = 0.18f;
@@ -73,7 +65,8 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 				return;
 			}
 
-			if (!WorldGen.genRand.NextBool(5)) {
+			// A host update used to sprout a shard one time in five. Three in ten is about half again as often.
+			if (WorldGen.genRand.Next(10) >= 3) {
 				return;
 			}
 
@@ -88,11 +81,51 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 				return;
 			}
 
-			if (direction == 2 && IsOpen(x, y - 1)) {
+			if (direction == 2) {
 				Place(x, y, ceiling: false);
 			}
-			else if (direction == 3 && IsOpen(x, y + 1)) {
+			else if (direction == 3) {
 				Place(x, y, ceiling: true);
+			}
+		}
+
+		// Older worlds stored each crystal as two stacked frames. Keep the half on the stone and drop the other.
+		public static void ReframeSavedShards() {
+			int type = ModContent.TileType<LumenShards>();
+			for (int x = 0; x < Main.maxTilesX; x++) {
+				for (int y = 0; y < Main.maxTilesY; y++) {
+					Tile tile = Main.tile[x, y];
+					if (!tile.HasTile || tile.TileType != type || tile.TileFrameY != 0) {
+						continue;
+					}
+
+					if (y >= Main.maxTilesY - 1) {
+						continue;
+					}
+
+					Tile below = Main.tile[x, y + 1];
+					if (!below.HasTile || below.TileType != type || below.TileFrameY < 16) {
+						continue;
+					}
+
+					int column = tile.TileFrameX / 18;
+					if (column < 0 || column >= StyleCount) {
+						column = 0;
+					}
+
+					bool ceiling = y > 0 && Main.tile[x, y - 1].HasTile && IsHost(Main.tile[x, y - 1].TileType);
+					bool floor = y + 2 < Main.maxTilesY && Main.tile[x, y + 2].HasTile && IsHost(Main.tile[x, y + 2].TileType);
+					if (ceiling && !floor) {
+						tile.TileFrameX = (short)(column * 36 + 18);
+						tile.TileFrameY = 0;
+						below.HasTile = false;
+					}
+					else {
+						below.TileFrameX = (short)(column * 36);
+						below.TileFrameY = 0;
+						tile.HasTile = false;
+					}
+				}
 			}
 		}
 
@@ -128,15 +161,6 @@ namespace Primordium.Content.Tiles.LuminousCaverns
 			}
 
 			return count;
-		}
-
-		private static bool IsOpen(int x, int y) {
-			if (!WorldGen.InWorld(x, y, 1)) {
-				return false;
-			}
-
-			Tile tile = Main.tile[x, y];
-			return !tile.HasTile && tile.LiquidAmount == 0;
 		}
 
 		private static bool IsHost(int type) {
