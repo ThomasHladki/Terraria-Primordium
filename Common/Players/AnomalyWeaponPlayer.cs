@@ -25,7 +25,8 @@ namespace Primordium.Common.Players
 				return;
 			}
 
-			if (Player.itemAnimation > 0 && lastItemAnimation <= 0) {
+			// Autoswing restarts the swing in the same tick it ends, so the animation never sits at 0.
+			if (Player.itemAnimation > lastItemAnimation) {
 				edgeSwingCounter++;
 				if (edgeSwingCounter % 3 == 0)
 					FireEdgeFragments();
