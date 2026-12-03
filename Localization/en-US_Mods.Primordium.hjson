@@ -187,6 +187,11 @@ NPCs: {
 		Bestiary: A skeleton lit from within, found only in the Luminous Caverns.
 	}
 
+	LumenSlime: {
+		DisplayName: Lumen Slime
+		Bestiary: A slime of lumenstone that hops through the Luminous Caverns. Cyan cracks shine through its body.
+	}
+
 	Shardling: {
 		DisplayName: Shardling
 		Bestiary: A granite elemental's habit, worn by a body of lumen shards. Only one drifts through the caverns at a time.
