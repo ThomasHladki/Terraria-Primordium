@@ -10,9 +10,9 @@ namespace Primordium.Content.Items.Weapons
 	public class Fracturecaster : ModItem
 	{
 		public override void SetDefaults() {
-			Item.width = 92;
-			Item.height = 32;
-			Item.damage = 52;
+			Item.width = 64;
+			Item.height = 22;
+			Item.damage = 37;
 			Item.DamageType = DamageClass.Ranged;
 			Item.useTime = 9;
 			Item.useAnimation = 24;
@@ -29,8 +29,17 @@ namespace Primordium.Content.Items.Weapons
 			Item.value = Item.sellPrice(gold: 3, silver: 50);
 		}
 
+		public override Vector2? HoldoutOffset() => new Vector2(-8f, 0f);
+
 		public override void ModifyShootStats(Player player, ref Vector2 position, ref Vector2 velocity, ref int type, ref int damage, ref float knockback) {
 			player.GetModPlayer<AnomalyWeaponPlayer>().OnFracturecasterShot(ref type);
+			if (velocity.LengthSquared() < 0.001f)
+				return;
+
+			// Grip sits near the hands. The muzzle is the right edge of the 64px sprite.
+			Vector2 muzzleOffset = Vector2.Normalize(velocity) * 46f;
+			if (Collision.CanHit(position, 0, 0, position + muzzleOffset, 0, 0))
+				position += muzzleOffset;
 		}
 	}
 }
