@@ -10,8 +10,9 @@ namespace Primordium.Content.Projectiles
 	public class FracturecasterRound : ModProjectile
 	{
 		public override void SetDefaults() {
-			Projectile.width = 40;
-			Projectile.height = 12;
+			Projectile.width = 24;
+			Projectile.height = 7;
+			Projectile.scale = 0.6f;
 			Projectile.friendly = true;
 			Projectile.DamageType = DamageClass.Ranged;
 			Projectile.penetrate = 1;
