@@ -75,6 +75,16 @@ Items: {
 		Tooltip: ""
 	}
 
+	RiftResonator: {
+		DisplayName: Rift Resonator
+		Tooltip:
+			'''
+			Resonates with a dormant rift
+			Summons the Luminous Anomaly when used nearby
+			'''
+		NotNearRift: The resonator finds no rift to answer it
+	}
+
 	LumenTorch: {
 		DisplayName: Lumen Torch
 		Tooltip: Can be placed in water
