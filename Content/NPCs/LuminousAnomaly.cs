@@ -10,17 +10,20 @@ using Primordium.Content.Items.Weapons;
 using Primordium.Content.Projectiles;
 using Terraria;
 using Terraria.Audio;
+using Terraria.Chat;
+using Terraria.DataStructures;
 using Terraria.GameContent;
 using Terraria.GameContent.Bestiary;
 using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using ReLogic.Utilities;
 
 namespace Primordium.Content.NPCs
 {
 	/// <summary>
-	/// Rift-born miniboss of the Luminous Caverns. It flies through stone, frays out of sight,
+	/// Boss of the Luminous Caverns. It flies through stone, frays out of sight,
 	/// throws bolts of cyan energy, and cuts a slow beam across the cavern. Tuned for a pre-Plantera hardmode fight.
 	/// </summary>
 	public class LuminousAnomaly : ModNPC
@@ -42,9 +45,9 @@ namespace Primordium.Content.NPCs
 		private const float BodyScale = 1.85f;
 
 		// Classic numbers. Expert and Master scale life through balance, and the bolt uses the same ratio as contact damage.
-		private const int ClassicContactDamage = 44;
-		private const int ClassicBoltDamage = 32;
-		private const int ClassicLaserDamage = 40;
+		private const int ClassicContactDamage = 50;
+		private const int ClassicBoltDamage = 25;
+		private const int ClassicLaserDamage = 28;
 
 
 		private int contactDamage = -1;
@@ -66,6 +69,7 @@ namespace Primordium.Content.NPCs
 			Main.npcFrameCount[Type] = 4;
 			NPCID.Sets.MPAllowedEnemies[Type] = true;
 			NPCID.Sets.ShouldBeCountedAsBoss[Type] = true;
+			NPCID.Sets.BossBestiaryPriority.Add(Type);
 
 			NPCID.Sets.NPCBestiaryDrawModifiers draw = new NPCID.Sets.NPCBestiaryDrawModifiers() {
 				Velocity = 1f
@@ -78,7 +82,7 @@ namespace Primordium.Content.NPCs
 			NPC.height = 88;
 			NPC.damage = ClassicContactDamage;
 			NPC.defense = 24;
-			NPC.lifeMax = 8500;
+			NPC.lifeMax = 20000;
 			NPC.HitSound = SoundID.NPCHit1;
 			NPC.DeathSound = SoundID.NPCDeath6;
 			NPC.value = Item.buyPrice(gold: 2);
@@ -96,6 +100,20 @@ namespace Primordium.Content.NPCs
 		public override void ApplyDifficultyAndPlayerScaling(int numPlayers, float balance, float bossAdjustment) {
 			NPC.lifeMax = (int)(NPC.lifeMax * balance);
 		}
+
+		public override void OnSpawn(IEntitySource source) {
+			if (Main.netMode == NetmodeID.MultiplayerClient)
+				return;
+
+			NetworkText text = NetworkText.FromKey("Mods.Primordium.NPCs.LuminousAnomaly.Arrive");
+			Color color = new Color(140, 230, 255);
+			if (Main.netMode == NetmodeID.SinglePlayer)
+				Main.NewText(text.ToString(), color);
+			else
+				ChatHelper.BroadcastChatMessage(text, color);
+		}
+
+		public override bool? DrawHealthBar(byte hbPosition, ref float scale, ref Vector2 position) => false;
 
 		public override void SetBestiary(BestiaryDatabase database, BestiaryEntry bestiaryEntry) {
 			bestiaryEntry.Info.AddRange(new List<IBestiaryInfoElement> {

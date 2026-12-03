@@ -212,7 +212,8 @@ NPCs: {
 
 	LuminousAnomaly: {
 		DisplayName: Luminous Anomaly
-		Bestiary: A rift-born figure that never finished forming. It slips through stone, frays out of sight, throws bolts of cyan energy, and cuts a slow beam from its head.
+		Arrive: The Luminous Anomaly answers the rift
+		Bestiary: Boss of the Luminous Caverns. It slips through stone, frays out of sight, throws bolts of cyan energy, and cuts a slow beam from its head.
 	}
 
 	CyberZombie: {
