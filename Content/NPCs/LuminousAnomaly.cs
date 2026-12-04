@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Primordium.Common.Systems;
 using Primordium.Common.Utilities;
 using Primordium.Content.Biomes;
 using Primordium.Content.Items.Accessories;
+using Primordium.Content.Items.Consumables;
 using Primordium.Content.Items.Materials;
 using Primordium.Content.Items.Placeable;
 using Primordium.Content.Items.Weapons;
@@ -41,16 +43,19 @@ namespace Primordium.Content.NPCs
 		private const int GoneTicks = 12;
 		private const int FadeInTicks = 18;
 		private const int WalkFrameCount = 4;
-		private const float SpawnWeight = 0.01f;
-		private const float BodyScale = 1.85f;
+		private const float BodyScale = 2.1f;
 
 		// Classic numbers. Expert and Master scale life through balance, and the bolt uses the same ratio as contact damage.
 		private const int ClassicContactDamage = 50;
 		private const int ClassicBoltDamage = 25;
-		private const int ClassicLaserDamage = 28;
+		private const int ClassicLaserDamage = 40;
 
 
 		private int contactDamage = -1;
+		private int activeLaserWindup = LaserWindupTicks;
+		private int activeBeamHold = LuminousAnomalyLaser.HoldTicks;
+		private Vector2 reformDestination;
+		private bool reformDestinationReady;
 		private float laserAim;
 		private float laserSign;
 		private bool laserLocked;
@@ -86,7 +91,7 @@ namespace Primordium.Content.NPCs
 			NPC.HitSound = SoundID.NPCHit1;
 			NPC.DeathSound = SoundID.NPCDeath6;
 			NPC.value = Item.buyPrice(gold: 2);
-			NPC.knockBackResist = 0.05f;
+			NPC.knockBackResist = 0f;
 			NPC.aiStyle = -1;
 			NPC.scale = BodyScale;
 			NPC.noGravity = true;
@@ -121,21 +126,20 @@ namespace Primordium.Content.NPCs
 			});
 		}
 
-		public override float SpawnChance(NPCSpawnInfo spawnInfo) {
-			if (!Main.hardMode || spawnInfo.Water || spawnInfo.Invasion || NPC.AnyNPCs(Type) || !spawnInfo.Player.InModBiome<LuminousCavernsBiome>())
-				return 0f;
-
-			return SpawnWeight;
-		}
+		public override float SpawnChance(NPCSpawnInfo spawnInfo) => 0f;
 
 		public override void ModifyNPCLoot(NPCLoot npcLoot) {
-			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<LumenShard>(), 1, 8, 14));
-			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<AnomalousFragment>(), 1, 16, 27));
-			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<AnomalysEdge>(), 3));
-			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<Fracturecaster>(), 3));
-			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<RiftConduit>(), 3));
+			npcLoot.Add(ItemDropRule.BossBag(ModContent.ItemType<LuminousAnomalyBag>()));
 			npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<LuminousAnomalyTrophy>(), 10));
-			npcLoot.Add(new CommonDrop(ModContent.ItemType<AnomalousHeart>(), 100, 1, 1, 15));
+
+			LeadingConditionRule classic = new LeadingConditionRule(new Conditions.NotExpert());
+			classic.OnSuccess(ItemDropRule.Common(ModContent.ItemType<LumenShard>(), 1, 8, 14));
+			classic.OnSuccess(ItemDropRule.Common(ModContent.ItemType<AnomalousFragment>(), 1, 16, 27));
+			classic.OnSuccess(ItemDropRule.Common(ModContent.ItemType<AnomalysEdge>(), 3));
+			classic.OnSuccess(ItemDropRule.Common(ModContent.ItemType<Fracturecaster>(), 3));
+			classic.OnSuccess(ItemDropRule.Common(ModContent.ItemType<RiftConduit>(), 3));
+			classic.OnSuccess(new CommonDrop(ModContent.ItemType<AnomalousHeart>(), 100, 1, 1, 15));
+			npcLoot.Add(classic);
 		}
 
 		public override void FindFrame(int frameHeight) {
@@ -197,10 +201,13 @@ namespace Primordium.Content.NPCs
 
 			NPC.TargetClosest(false);
 			Player player = Main.player[NPC.target];
-			if (!CanFight(player)) {
-				NPC.velocity.Y -= 0.2f;
-				NPC.EncourageDespawn(10);
-				return;
+			if (!player.active || player.dead) {
+				if (!TryFindLivingPlayer(out player)) {
+					StopBeamAttackSound();
+					NPC.velocity.Y -= 0.2f;
+					NPC.EncourageDespawn(10);
+					return;
+				}
 			}
 
 			if (NPC.timeLeft < 600)
@@ -236,8 +243,8 @@ namespace Primordium.Content.NPCs
 				SpawnMotes(3 + (int)(unstable * 4f));
 			else if (phase == PhaseLaser) {
 				UpdateBeamAttackSound();
-				if (NPC.ai[1] < LaserWindupTicks) {
-					float build = NPC.ai[1] / (float)LaserWindupTicks;
+				if (NPC.ai[1] < activeLaserWindup) {
+					float build = NPC.ai[1] / System.Math.Max(1, activeLaserWindup);
 					Lighting.AddLight(HeadPosition(), 0.12f + build * 0.3f, 0.4f + build * 0.5f, 0.55f + build * 0.45f);
 					if (NPC.ai[1] % 4f == 0f)
 						SpawnBeamWindupDust(build);
@@ -253,10 +260,33 @@ namespace Primordium.Content.NPCs
 
 		public override void OnKill() {
 			StopBeamAttackSound();
+			LuminousAnomalySystem.MarkDefeated();
 		}
 
-		private bool CanFight(Player player) {
-			return player.active && !player.dead && NPC.Distance(player.Center) < 2800f;
+		private bool TryFindLivingPlayer(out Player player) {
+			int best = -1;
+			float bestDistance = float.MaxValue;
+			for (int i = 0; i < Main.maxPlayers; i++) {
+				Player candidate = Main.player[i];
+				if (!candidate.active || candidate.dead)
+					continue;
+
+				float distance = Vector2.DistanceSquared(NPC.Center, candidate.Center);
+				if (distance >= bestDistance)
+					continue;
+
+				bestDistance = distance;
+				best = i;
+			}
+
+			if (best < 0) {
+				player = null;
+				return false;
+			}
+
+			NPC.target = best;
+			player = Main.player[best];
+			return true;
 		}
 
 		private void AdvanceManifest(Player player) {
@@ -268,6 +298,8 @@ namespace Primordium.Content.NPCs
 			if (NPC.ai[2] >= LaserInterval && (int)NPC.ai[2] % LaserInterval == 0) {
 				laserLocked = false;
 				NPC.velocity = Vector2.Zero;
+				activeLaserWindup = LaserTelegraphTicks();
+				activeBeamHold = BeamPauseTicks();
 				if (Main.netMode != NetmodeID.MultiplayerClient)
 					NPC.ai[3] = Main.rand.NextBool() ? 1f : -1f;
 				SetPhase(PhaseLaser);
@@ -380,7 +412,7 @@ namespace Primordium.Content.NPCs
 
 			NPC.ai[1]++;
 			float startAngle = laserAim - laserSign * (LuminousAnomalyLaser.Arc * 0.5f);
-			if (NPC.ai[1] == LaserWindupTicks && Main.netMode != NetmodeID.MultiplayerClient) {
+			if (NPC.ai[1] == activeLaserWindup && Main.netMode != NetmodeID.MultiplayerClient) {
 				int damage = System.Math.Max(1, NPC.damage * ClassicLaserDamage / ClassicContactDamage);
 				CombatUtilities.SpawnServerProjectile(
 					NPC.GetSource_FromAI(),
@@ -390,11 +422,11 @@ namespace Primordium.Content.NPCs
 					damage,
 					0f,
 					NPC.whoAmI,
-					laserSign,
+					laserSign * (activeBeamHold + 1),
 					startAngle);
 			}
 
-			if (NPC.ai[1] >= LaserWindupTicks + LuminousAnomalyLaser.TotalTicks + 2) {
+			if (NPC.ai[1] >= activeLaserWindup + activeBeamHold + LuminousAnomalyLaser.SweepTicks + 2) {
 				NPC.ai[3] = 0f;
 				laserLocked = false;
 				SetPhase(PhaseManifest);
@@ -403,7 +435,7 @@ namespace Primordium.Content.NPCs
 
 		// Head centroid on the unflipped sheet, measured from the feet where PreDraw anchors the sprite.
 		public Vector2 HeadPosition() {
-			Vector2 offset = new Vector2(-1.5f, -99f) * NPC.scale;
+			Vector2 offset = new Vector2(-1.5f, -95f) * NPC.scale;
 			if (NPC.spriteDirection > 0)
 				offset.X = -offset.X;
 
@@ -411,10 +443,10 @@ namespace Primordium.Content.NPCs
 		}
 
 		private void DrawBeamWindup(SpriteBatch spriteBatch, Vector2 screenPos) {
-			if ((int)NPC.ai[0] != PhaseLaser || NPC.ai[1] >= LaserWindupTicks || Main.dedServ)
+			if ((int)NPC.ai[0] != PhaseLaser || NPC.ai[1] >= activeLaserWindup || Main.dedServ)
 				return;
 
-			float build = NPC.ai[1] / (float)LaserWindupTicks;
+			float build = NPC.ai[1] / System.Math.Max(1, activeLaserWindup);
 			Vector2 head = HeadPosition() - screenPos;
 			const int lineCount = 12;
 			float orbit = MathHelper.Lerp(132f, 44f, build);
@@ -429,13 +461,10 @@ namespace Primordium.Content.NPCs
 				DrawWindupLine(spriteBatch, outer, inner, lineColor, MathHelper.Lerp(1f, 1.6f, build));
 			}
 
-			Texture2D pixel = TextureAssets.MagicPixel.Value;
-			Vector2 pixelOrigin = new Vector2(0.5f, 0.5f);
-			Rectangle unit = new Rectangle(0, 0, 1, 1);
 			float core = MathHelper.Lerp(5f, 26f, build) * (NPC.scale / BodyScale);
-			spriteBatch.Draw(pixel, head, unit, Color.White * (0.18f + build * 0.22f), 0f, pixelOrigin, core * 2.2f, SpriteEffects.None, 0f);
-			spriteBatch.Draw(pixel, head, unit, Color.White * (0.35f + build * 0.45f), 0f, pixelOrigin, core, SpriteEffects.None, 0f);
-			spriteBatch.Draw(pixel, head, unit, Color.White * (0.55f + build * 0.4f), 0f, pixelOrigin, core * 0.45f, SpriteEffects.None, 0f);
+			LuminousAnomalyLaser.DrawEllipse(head, core * 1.1f, core * 1.1f, Color.White * (0.18f + build * 0.22f));
+			LuminousAnomalyLaser.DrawEllipse(head, core * 0.5f, core * 0.5f, Color.White * (0.35f + build * 0.45f));
+			LuminousAnomalyLaser.DrawEllipse(head, core * 0.225f, core * 0.225f, Color.White * (0.55f + build * 0.4f));
 			spriteBatch.End();
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
 		}
@@ -490,6 +519,9 @@ namespace Primordium.Content.NPCs
 			NPC.alpha = (int)MathHelper.Clamp(NPC.ai[1] / FadeOutTicks * 255f, 0f, 255f);
 			NPC.velocity *= 0.82f;
 			NPC.damage = NPC.ai[1] > 8f ? 0 : contactDamage;
+			if (NPC.ai[1] == 1f && Main.netMode != NetmodeID.MultiplayerClient)
+				MarkReformDestination();
+
 			if (NPC.ai[1] >= FadeOutTicks)
 				SetPhase(PhaseGone);
 		}
@@ -502,7 +534,11 @@ namespace Primordium.Content.NPCs
 			NPC.velocity = Vector2.Zero;
 
 			if (NPC.ai[1] == 1f && Main.netMode != NetmodeID.MultiplayerClient) {
-				NPC.position = FindReformPosition();
+				if (!reformDestinationReady)
+					MarkReformDestination();
+
+				NPC.position = reformDestination;
+				reformDestinationReady = false;
 				NPC.netUpdate = true;
 			}
 
@@ -526,6 +562,18 @@ namespace Primordium.Content.NPCs
 
 			NPC.alpha = 0;
 			SetPhase(PhaseManifest);
+		}
+
+		private void MarkReformDestination() {
+			reformDestination = FindReformPosition();
+			reformDestinationReady = true;
+			CombatUtilities.SpawnServerProjectile(
+				NPC.GetSource_FromAI(),
+				reformDestination + NPC.Size / 2f,
+				Vector2.Zero,
+				ModContent.ProjectileType<LuminousAnomalyBlinkFlash>(),
+				0,
+				0f);
 		}
 
 		private Vector2 FindReformPosition() {
@@ -553,19 +601,44 @@ namespace Primordium.Content.NPCs
 				NPC.netUpdate = true;
 		}
 
-		private float Unstable => MathHelper.Clamp(1f - NPC.life / (float)System.Math.Max(1, NPC.lifeMax), 0f, 1f);
+		private float LifeRatio => NPC.life / (float)System.Math.Max(1, NPC.lifeMax);
+
+		private float Unstable => MathHelper.Clamp(1f - LifeRatio, 0f, 1f);
+
+		private int LaserTelegraphTicks() {
+			float life = LifeRatio;
+			float ticks;
+			if (life >= 0.9f)
+				ticks = 90f;
+			else if (life >= 0.7f)
+				ticks = MathHelper.Lerp(60f, 90f, (life - 0.7f) / 0.2f);
+			else if (life >= 0.4f)
+				ticks = MathHelper.Lerp(30f, 60f, (life - 0.4f) / 0.3f);
+			else
+				ticks = 30f;
+
+			return System.Math.Max(1, (int)System.Math.Round(ticks));
+		}
+
+		private int BeamPauseTicks() {
+			int steps = (int)System.Math.Floor((1f - LifeRatio) * 10f + 0.001f);
+			float factor = System.Math.Max(0f, 1f - 0.15f * steps);
+			return (int)System.Math.Round(LuminousAnomalyLaser.HoldTicks * factor);
+		}
 
 		private float EnrageSpeedMultiplier {
 			get {
-				float multiplier = 1f;
-				float lifeRatio = NPC.life / (float)System.Math.Max(1, NPC.lifeMax);
-                
-				if (lifeRatio <= 0.5f)
-					multiplier *= 1.35f;
-				if (Main.expertMode && lifeRatio <= 0.25f)
-                    multiplier = 2f;
-					
-				return multiplier;
+				float bonus = 0f;
+				if (LifeRatio <= 0.75f)
+					bonus = 0.20f;
+				if (LifeRatio <= 0.5f)
+					bonus = 0.40f;
+				if (LifeRatio <= 0.25f)
+					bonus = 0.60f;
+				if (bonus > 0f && Main.expertMode)
+					bonus += 0.15f;
+
+				return 1f + bonus;
 			}
 		}
 

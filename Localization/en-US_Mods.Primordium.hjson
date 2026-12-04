@@ -75,6 +75,11 @@ Items: {
 		Tooltip: ""
 	}
 
+	LuminousAnomalyBag: {
+		DisplayName: Treasure Bag (Luminous Anomaly)
+		Tooltip: "{$CommonItemTooltip.RightClickToOpen}"
+	}
+
 	RiftResonator: {
 		DisplayName: Rift Resonator
 		Tooltip:
@@ -213,6 +218,7 @@ NPCs: {
 	LuminousAnomaly: {
 		DisplayName: Luminous Anomaly
 		Arrive: The Luminous Anomaly answers the rift
+		Omen: Something feels off and the air is almost electric...
 		Bestiary: Boss of the Luminous Caverns. It slips through stone, frays out of sight, throws bolts of cyan energy, and cuts a slow beam from its head.
 	}
 
@@ -236,6 +242,8 @@ Projectiles: {
 	RiftConduitOrb.DisplayName: Rift Orb
 	RiftConduitDistortion.DisplayName: Rift Distortion
 	LuminousAnomalyLaser.DisplayName: Luminous Beam
+	LuminousAnomalyRiftFlash.DisplayName: Rift Flash
+	LuminousAnomalyBlinkFlash.DisplayName: Blink Flash
 }
 
 Buffs: {

@@ -1,7 +1,7 @@
 using Microsoft.Xna.Framework;
+using Primordium.Common.Systems;
 using Primordium.Content.Items.Materials;
 using Primordium.Content.NPCs;
-using Primordium.Content.Tiles.LuminousCaverns;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
@@ -14,7 +14,6 @@ namespace Primordium.Content.Items.Consumables
 	{
 		public override string Texture => "Primordium/Content/Items/Materials/RiftResonator";
 
-		private const int RiftRangeTiles = 24;
 		private static int lastRiftWarning;
 
 		public override void SetStaticDefaults() {
@@ -36,10 +35,10 @@ namespace Primordium.Content.Items.Consumables
 		}
 
 		public override bool CanUseItem(Player player) {
-			if (NPC.AnyNPCs(ModContent.NPCType<LuminousAnomaly>()))
+			if (NPC.AnyNPCs(ModContent.NPCType<LuminousAnomaly>()) || LuminousAnomalySystem.ArrivalPending)
 				return false;
 
-			if (NearDormantRift(player))
+			if (LuminousAnomalySystem.TryFindNearbyRift(player.Center, LuminousAnomalySystem.SummonRangeTiles, out _))
 				return true;
 
 			if (player.whoAmI == Main.myPlayer && Main.GameUpdateCount - lastRiftWarning > 60) {
@@ -55,12 +54,7 @@ namespace Primordium.Content.Items.Consumables
 				return true;
 
 			SoundEngine.PlaySound(SoundID.Roar, player.position);
-			int type = ModContent.NPCType<LuminousAnomaly>();
-			if (Main.netMode != NetmodeID.MultiplayerClient)
-				NPC.SpawnOnPlayer(player.whoAmI, type);
-			else
-				NetMessage.SendData(MessageID.SpawnBossUseLicenseStartEvent, number: player.whoAmI, number2: type);
-
+			LuminousAnomalySystem.RequestItemSummon(player);
 			return true;
 		}
 
@@ -72,25 +66,6 @@ namespace Primordium.Content.Items.Consumables
 				.AddIngredient(ItemID.SoulofNight, 10)
 				.AddTile(TileID.MythrilAnvil)
 				.Register();
-		}
-
-		private static bool NearDormantRift(Player player) {
-			int rift = ModContent.TileType<DormantRift>();
-			int centerX = (int)(player.Center.X / 16f);
-			int centerY = (int)(player.Center.Y / 16f);
-			int left = Utils.Clamp(centerX - RiftRangeTiles, 0, Main.maxTilesX - 1);
-			int right = Utils.Clamp(centerX + RiftRangeTiles, 0, Main.maxTilesX - 1);
-			int top = Utils.Clamp(centerY - RiftRangeTiles, 0, Main.maxTilesY - 1);
-			int bottom = Utils.Clamp(centerY + RiftRangeTiles, 0, Main.maxTilesY - 1);
-			for (int x = left; x <= right; x++) {
-				for (int y = top; y <= bottom; y++) {
-					Tile tile = Main.tile[x, y];
-					if (tile.HasTile && tile.TileType == rift)
-						return true;
-				}
-			}
-
-			return false;
 		}
 	}
 }

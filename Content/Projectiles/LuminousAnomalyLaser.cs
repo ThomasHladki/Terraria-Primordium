@@ -15,10 +15,10 @@ namespace Primordium.Content.Projectiles
 	public class LuminousAnomalyLaser : ModProjectile
 	{
 		public const int HoldTicks = 60;
-		public const int SweepTicks = 140;
+		public const int SweepTicks = 120;
 		public const int TotalTicks = HoldTicks + SweepTicks;
 		public const float MaxLength = 960f;
-		public static readonly float Arc = MathHelper.ToRadians(50f);
+		public static readonly float Arc = MathHelper.ToRadians(60f);
 
 		private const int FrameCount = 4;
 		private const float HitThickness = 4f;
@@ -39,6 +39,10 @@ namespace Primordium.Content.Projectiles
 			Projectile.alpha = 0;
 		}
 
+		public override void OnSpawn(Terraria.DataStructures.IEntitySource source) {
+			Projectile.timeLeft = HoldTicksFromAi + SweepTicks;
+		}
+
 		public override void AI() {
 			int owner = (int)Projectile.ai[0];
 			if (!TryGetOwner(owner, out NPC npc, out LuminousAnomaly anomaly)) {
@@ -47,11 +51,12 @@ namespace Primordium.Content.Projectiles
 			}
 
 			Projectile.Center = anomaly.HeadPosition();
-			int elapsed = TotalTicks - Projectile.timeLeft;
+			int hold = HoldTicksFromAi;
+			int elapsed = hold + SweepTicks - Projectile.timeLeft;
 			Projectile.rotation = Projectile.ai[2];
-			if (elapsed > HoldTicks) {
-				float sweep = MathHelper.Clamp((elapsed - HoldTicks) / (float)SweepTicks, 0f, 1f);
-				Projectile.rotation += Projectile.ai[1] * Arc * sweep;
+			if (elapsed > hold) {
+				float sweep = MathHelper.Clamp((elapsed - hold) / (float)SweepTicks, 0f, 1f);
+				Projectile.rotation += SweepSign * Arc * sweep;
 			}
 
 			Projectile.frame = (elapsed / 5) % FrameCount;
@@ -104,7 +109,7 @@ namespace Primordium.Content.Projectiles
 			if (far - near < 8f)
 				return false;
 
-			float scroll = (TotalTicks - Projectile.timeLeft) * 5f;
+			float scroll = (HoldTicksFromAi + SweepTicks - Projectile.timeLeft) * 5f;
 			Main.spriteBatch.End();
 			Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
 			DrawBeam(Projectile.Center, Projectile.rotation, near, far, scroll, Projectile.frame, new Color(90, 230, 255), 0.68f);
@@ -113,6 +118,10 @@ namespace Primordium.Content.Projectiles
 			Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
 			return false;
 		}
+
+		private int HoldTicksFromAi => System.Math.Max(0, (int)System.Math.Abs(Projectile.ai[1]) - 1);
+
+		private float SweepSign => Projectile.ai[1] < 0f ? -1f : 1f;
 
 		public static void BeamSpan(Vector2 origin, float rotation, float maxLength, out float near, out float far) {
 			Vector2 dir = rotation.ToRotationVector2();
@@ -171,8 +180,14 @@ namespace Primordium.Content.Projectiles
 			Vector2 tileOrigin = new Vector2(0f, frameHeight / 2f);
 			Vector2 direction = rotation.ToRotationVector2();
 			float tile = texture.Width;
-			float start = near + (scroll % tile);
-			for (float distance = start; distance < far - thickness * 2f; distance += tile) {
+			float phase = scroll % tile;
+			float length = far - near;
+			if (phase > 0.5f && phase < length) {
+				Vector2 lead = origin + direction * near - Main.screenPosition;
+				Main.spriteBatch.Draw(texture, lead, source, color, rotation, tileOrigin, new Vector2(phase / tile, thickness), SpriteEffects.None, 0f);
+			}
+
+			for (float distance = near + phase; distance < far; distance += tile) {
 				float scaleX = System.Math.Min(1f, (far - distance) / tile);
 				if (scaleX <= 0.02f)
 					continue;
@@ -181,19 +196,40 @@ namespace Primordium.Content.Projectiles
 				Main.spriteBatch.Draw(texture, position, source, color, rotation, tileOrigin, new Vector2(scaleX, thickness), SpriteEffects.None, 0f);
 			}
 
-			Vector2 flare = origin + direction * near - Main.screenPosition;
-			Main.spriteBatch.Draw(texture, flare, source, color, rotation, new Vector2(frameHeight / 2f, frameHeight / 2f), thickness * 1.15f, SpriteEffects.None, 0f);
-			DrawRoundedBeamEnd(texture, origin + direction * far - Main.screenPosition, source, frameHeight, color, thickness);
+			float radius = frameHeight * thickness * 0.5f;
+			DrawEllipse(origin + direction * near - Main.screenPosition, radius, radius, color);
+			DrawEllipse(origin + direction * far - Main.screenPosition, radius, radius, color);
 		}
 
-		private static void DrawRoundedBeamEnd(Texture2D texture, Vector2 tip, Rectangle source, int frameHeight, Color color, float thickness) {
-			int capSize = System.Math.Min(texture.Width, frameHeight);
-			Rectangle cap = new Rectangle(source.X, source.Y, capSize, capSize);
-			Vector2 capOrigin = cap.Size() / 2f;
-			float radius = thickness * 0.92f;
-			Main.spriteBatch.Draw(texture, tip, cap, color * 0.65f, 0f, capOrigin, radius * 1.55f, SpriteEffects.None, 0f);
-			Main.spriteBatch.Draw(texture, tip, cap, color, 0f, capOrigin, radius, SpriteEffects.None, 0f);
-			Main.spriteBatch.Draw(texture, tip, cap, Color.White * 0.8f, 0f, capOrigin, radius * 0.42f, SpriteEffects.None, 0f);
+		internal static void DrawEllipse(Vector2 center, float radiusX, float radiusY, Color color) {
+			if (radiusX < 0.5f || radiusY < 0.5f)
+				return;
+
+			Texture2D pixel = TextureAssets.MagicPixel.Value;
+			int steps = System.Math.Clamp((int)System.Math.Ceiling(radiusY * 2f), 8, 400);
+			float slice = radiusY * 2f / steps;
+			Rectangle unit = new Rectangle(0, 0, 1, 1);
+			for (int i = 0; i < steps; i++) {
+				float yNorm = ((i + 0.5f) / steps) * 2f - 1f;
+				float xNorm = (float)System.Math.Sqrt(System.Math.Max(0f, 1f - yNorm * yNorm));
+				Vector2 position = new Vector2(center.X, center.Y + yNorm * radiusY);
+				Main.spriteBatch.Draw(pixel, position, unit, color, 0f, new Vector2(0.5f, 0.5f), new Vector2(System.Math.Max(1f, xNorm * radiusX * 2f), slice + 1f), SpriteEffects.None, 0f);
+			}
+		}
+
+		internal static void DrawEllipseRing(Vector2 center, float radiusX, float radiusY, float thickness, Color color) {
+			if (radiusX < 0.5f || radiusY < 0.5f || thickness < 0.5f)
+				return;
+
+			Texture2D pixel = TextureAssets.MagicPixel.Value;
+			int steps = System.Math.Clamp((int)(System.Math.Max(radiusX, radiusY) * 1.35f), 18, 220);
+			Rectangle unit = new Rectangle(0, 0, 1, 1);
+			float arc = MathHelper.TwoPi / steps;
+			for (int i = 0; i < steps; i++) {
+				float angle = i * arc;
+				Vector2 position = center + new Vector2((float)System.Math.Cos(angle) * radiusX, (float)System.Math.Sin(angle) * radiusY);
+				Main.spriteBatch.Draw(pixel, position, unit, color, angle, new Vector2(0.5f, 0.5f), new Vector2(arc * radiusX + 1.6f, thickness), SpriteEffects.None, 0f);
+			}
 		}
 	}
 }
