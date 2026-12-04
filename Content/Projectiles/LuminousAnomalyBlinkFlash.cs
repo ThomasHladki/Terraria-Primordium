@@ -10,7 +10,7 @@ namespace Primordium.Content.Projectiles
 	/// </summary>
 	public class LuminousAnomalyBlinkFlash : ModProjectile
 	{
-		public const int Duration = 24;
+		public const int Duration = 30;
 
 		public override string Texture => "Primordium/Content/Projectiles/LuminousAnomalyBolt";
 

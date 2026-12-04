@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Primordium.Content.Items.Materials;
 
 namespace Primordium.Content.Items.Weapons
 {
@@ -46,7 +47,7 @@ namespace Primordium.Content.Items.Weapons
 
 		public override void AddRecipes() {
 			CreateRecipe()
-				.AddIngredient(ItemID.ChlorophyteBar, 12)
+				.AddIngredient(ModContent.ItemType<AnomalousFragment>(), 8)
 				.AddIngredient(ItemID.Ectoplasm, 5)
 				.AddIngredient(ItemID.FallenStar, 10)
 				.AddTile(TileID.MythrilAnvil)

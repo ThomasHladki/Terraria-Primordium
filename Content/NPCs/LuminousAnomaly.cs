@@ -28,6 +28,7 @@ namespace Primordium.Content.NPCs
 	/// Boss of the Luminous Caverns. It flies through stone, frays out of sight,
 	/// throws bolts of cyan energy, and cuts a slow beam across the cavern. Tuned for a pre-Plantera hardmode fight.
 	/// </summary>
+	[AutoloadBossHead]
 	public class LuminousAnomaly : ModNPC
 	{
 		private const int PhaseManifest = 0;
@@ -39,16 +40,16 @@ namespace Primordium.Content.NPCs
 		private const int LaserInterval = 600;
 		private const int LaserWindupTicks = 120;
 
-		private const int FadeOutTicks = 24;
+		private const int FadeOutTicks = 18;
 		private const int GoneTicks = 12;
 		private const int FadeInTicks = 18;
 		private const int WalkFrameCount = 4;
 		private const float BodyScale = 2.1f;
 
 		// Classic numbers. Expert and Master scale life through balance, and the bolt uses the same ratio as contact damage.
-		private const int ClassicContactDamage = 50;
+		private const int ClassicContactDamage = 48;
 		private const int ClassicBoltDamage = 25;
-		private const int ClassicLaserDamage = 40;
+		private const int ClassicLaserDamage = 30;
 
 
 		private int contactDamage = -1;
@@ -86,7 +87,7 @@ namespace Primordium.Content.NPCs
 			NPC.width = 40;
 			NPC.height = 88;
 			NPC.damage = ClassicContactDamage;
-			NPC.defense = 24;
+			NPC.defense = 22;
 			NPC.lifeMax = 20000;
 			NPC.HitSound = SoundID.NPCHit1;
 			NPC.DeathSound = SoundID.NPCDeath6;
@@ -332,7 +333,7 @@ namespace Primordium.Content.NPCs
 			TryShoot(player);
 
 			NPC.ai[1]++;
-			float blinkInterval = MathHelper.Lerp(260f, 80f, Unstable);
+			float blinkInterval = MathHelper.Lerp(260f, 80f, Unstable) * 1.25f;
 			if (NPC.life * 2 < NPC.lifeMax)
 				blinkInterval *= 0.5f;
 			if (NPC.ai[1] < blinkInterval)
@@ -412,7 +413,7 @@ namespace Primordium.Content.NPCs
 
 			NPC.ai[1]++;
 			float startAngle = laserAim - laserSign * (LuminousAnomalyLaser.Arc * 0.5f);
-			if (NPC.ai[1] == activeLaserWindup && Main.netMode != NetmodeID.MultiplayerClient) {
+			if ((int)NPC.ai[1] == activeLaserWindup && Main.netMode != NetmodeID.MultiplayerClient) {
 				int damage = System.Math.Max(1, NPC.damage * ClassicLaserDamage / ClassicContactDamage);
 				CombatUtilities.SpawnServerProjectile(
 					NPC.GetSource_FromAI(),
