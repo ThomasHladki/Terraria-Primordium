@@ -345,7 +345,7 @@ namespace Primordium.Content.NPCs
 		}
 
 		private void TryShoot(Player player) {
-			const float FullInterval = 210f;
+			const float FullInterval = 210f * 0.6f;
 			float interval = MathHelper.Lerp(FullInterval, FullInterval * 0.5f, Unstable);
 			if (Main.expertMode) {
 				float hurt = 1f - NPC.life / (float)System.Math.Max(1, NPC.lifeMax);
@@ -371,7 +371,7 @@ namespace Primordium.Content.NPCs
 				return;
 
 			float spread = MathHelper.Lerp(0.18f, 0.04f, Unstable);
-			Vector2 velocity = Vector2.Normalize(aim.RotatedBy(Main.rand.NextFloat(-spread, spread))) * 7.6f;
+			Vector2 velocity = Vector2.Normalize(aim.RotatedBy(Main.rand.NextFloat(-spread, spread))) * (7.6f * 0.9f);
 			muzzle += Vector2.Normalize(velocity) * 12f;
 			int damage = System.Math.Max(1, NPC.damage * ClassicBoltDamage / ClassicContactDamage);
 			CombatUtilities.SpawnServerProjectile(NPC.GetSource_FromAI(), muzzle, velocity, ModContent.ProjectileType<LuminousAnomalyBolt>(), damage, 2f);
