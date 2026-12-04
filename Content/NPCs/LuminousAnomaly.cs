@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
 using Primordium.Common.Systems;
 using Primordium.Common.Utilities;
 using Primordium.Content.Biomes;
@@ -26,7 +27,7 @@ namespace Primordium.Content.NPCs
 {
 	/// <summary>
 	/// Boss of the Luminous Caverns. It flies through stone, frays out of sight,
-	/// throws bolts of cyan energy, and cuts a slow beam across the cavern. Tuned for a pre-Plantera hardmode fight.
+	/// throws bolts of cyan energy, cuts a slow beam across the cavern, and tears a jagged line from one raised hand. Tuned for a pre-Plantera hardmode fight.
 	/// </summary>
 	[AutoloadBossHead]
 	public class LuminousAnomaly : ModNPC
@@ -45,11 +46,18 @@ namespace Primordium.Content.NPCs
 		private const int FadeInTicks = 18;
 		private const int WalkFrameCount = 4;
 		private const float BodyScale = 2.1f;
+		private const int TearInterval = 540;
+		private const int ArmRaiseTicks = 120;
+		private const int ArmHoldTicks = 120;
+		private const int ArmLowerTicks = 90;
+		private const int PoseFrameWidth = 90;
+		private const int PoseFrameHeight = 123;
 
 		// Classic numbers. Expert and Master scale life through balance, and the bolt uses the same ratio as contact damage.
 		private const int ClassicContactDamage = 48;
 		private const int ClassicBoltDamage = 25;
 		private const int ClassicLaserDamage = 30;
+		private const int ClassicTearDamage = 50;
 
 
 		private int contactDamage = -1;
@@ -60,7 +68,11 @@ namespace Primordium.Content.NPCs
 		private float laserAim;
 		private float laserSign;
 		private bool laserLocked;
+		private int tearCycle = -1;
+		private int armPose;
+		private int armPoseTimer;
 		private SlotId beamLoopSlot = SlotId.Invalid;
+		private static Asset<Texture2D> raiseSheet;
 
 		private static readonly SoundStyle BeamAttackLoop = SoundID.Item93 with {
 			IsLooped = true,
@@ -70,6 +82,10 @@ namespace Primordium.Content.NPCs
 		};
 
 		public bool ChannelingBeam => (int)NPC.ai[0] == PhaseLaser;
+
+		public override void Unload() {
+			raiseSheet = null;
+		}
 
 		public override void SetStaticDefaults() {
 			Main.npcFrameCount[Type] = 4;
@@ -165,17 +181,22 @@ namespace Primordium.Content.NPCs
 			if (unstable > 0.2f || (int)NPC.ai[0] != PhaseManifest)
 				jitter = Main.rand.NextVector2Circular(unstable * 4f + ((int)NPC.ai[0] == PhaseManifest ? 0f : 2f), unstable * 3f);
 
-			spriteBatch.Draw(
-				texture,
-				NPC.Bottom - screenPos + new Vector2(0f, NPC.gfxOffY) + jitter,
-				NPC.frame,
-				NPC.GetAlpha(drawColor),
-				NPC.rotation,
-				origin,
-				NPC.scale,
-				effects,
-				0f);
+			if (armPose == 0 || !DrawRaisedArm(spriteBatch, screenPos, drawColor, jitter)) {
+				spriteBatch.Draw(
+					texture,
+					NPC.Bottom - screenPos + new Vector2(0f, NPC.gfxOffY) + jitter,
+					NPC.frame,
+					NPC.GetAlpha(drawColor),
+					NPC.rotation,
+					origin,
+					NPC.scale,
+					effects,
+					0f);
+			}
+
 			DrawBeamWindup(spriteBatch, screenPos);
+			if (armPose != 0)
+				DrawTearOrb(spriteBatch, jitter);
 			return false;
 		}
 
@@ -238,6 +259,10 @@ namespace Primordium.Content.NPCs
 			float unstable = Unstable;
 			int phase = (int)NPC.ai[0];
 			Lighting.AddLight(NPC.Center, 0.08f + unstable * 0.22f, 0.03f + unstable * 0.05f, 0.16f + unstable * 0.2f);
+			if (armPose != 0) {
+				float raise = ArmRaiseAmount();
+				Lighting.AddLight(HandWorld(), raise * 0.45f, raise * 0.1f, raise * 0.6f);
+			}
 			if (phase == PhaseManifest && NPC.ai[1] % 10f == 0f)
 				SpawnMotes(1 + (int)(unstable * 3f));
 			else if (phase == PhaseFadeOut || phase == PhaseFadeIn)
@@ -319,24 +344,26 @@ namespace Primordium.Content.NPCs
 			}
 
 			speed *= EnrageSpeedMultiplier;
+			if (armPose == 1)
+				speed *= 0.35f;
 
 			Vector2 toHover = hover - NPC.Center;
 			Vector2 desired = toHover.LengthSquared() < 144f ? Vector2.Zero : Vector2.Normalize(toHover) * speed;
-			NPC.velocity = Vector2.Lerp(NPC.velocity, desired, 0.045f);
-			if (NPC.velocity.LengthSquared() > (speed + 1.4f) * (speed + 1.4f))
-				NPC.velocity = Vector2.Normalize(NPC.velocity) * (speed + 1.4f);
+			float steer = armPose == 1 ? 0.16f : 0.045f;
+			float slack = armPose == 1 ? 0.35f : 1.4f;
+			NPC.velocity = Vector2.Lerp(NPC.velocity, desired, steer);
+			if (NPC.velocity.LengthSquared() > (speed + slack) * (speed + slack))
+				NPC.velocity = Vector2.Normalize(NPC.velocity) * (speed + slack);
 			if (System.Math.Abs(NPC.velocity.X) > 0.15f)
 				NPC.direction = NPC.velocity.X > 0f ? 1 : -1;
 			if (Main.netMode != NetmodeID.MultiplayerClient && NPC.ai[2] % 60f == 0f)
 				NPC.netUpdate = true;
 
 			TryShoot(player);
+			AdvanceRealityTear();
 
 			NPC.ai[1]++;
-			float blinkInterval = MathHelper.Lerp(260f, 80f, Unstable) * 1.25f;
-			if (NPC.life * 2 < NPC.lifeMax)
-				blinkInterval *= 0.5f;
-			if (NPC.ai[1] < blinkInterval)
+			if (NPC.ai[1] < BlinkInterval())
 				return;
 
 			SetPhase(PhaseFadeOut);
@@ -596,10 +623,149 @@ namespace Primordium.Content.NPCs
 		}
 
 		private void SetPhase(int phase) {
+			if (phase != PhaseManifest)
+				armPose = 0;
+
 			NPC.ai[0] = phase;
 			NPC.ai[1] = 0f;
 			if (Main.netMode != NetmodeID.MultiplayerClient)
 				NPC.netUpdate = true;
+		}
+
+		private float BlinkInterval() {
+			float blinkInterval = MathHelper.Lerp(260f, 80f, Unstable) * 1.25f;
+			if (NPC.life * 2 < NPC.lifeMax)
+				blinkInterval *= 0.5f;
+
+			return blinkInterval;
+		}
+
+		private void AdvanceRealityTear() {
+			int cycle = (int)NPC.ai[2] / TearInterval;
+			if (tearCycle < 0) {
+				tearCycle = cycle;
+			}
+			else if (cycle != tearCycle) {
+				tearCycle = cycle;
+				if (armPose == 0 && NPC.ai[1] + 1f < BlinkInterval() && !TearAlreadyActive()) {
+					armPose = 1;
+					armPoseTimer = 0;
+				}
+			}
+
+			if (armPose == 0)
+				return;
+
+			armPoseTimer++;
+			if (armPose == 1 && armPoseTimer >= ArmRaiseTicks) {
+				SpawnRealityTear();
+				armPose = 2;
+				armPoseTimer = 0;
+				if (!Main.dedServ)
+					SoundEngine.PlaySound(SoundID.Item8 with { Volume = 0.55f, Pitch = 0.35f }, HandWorld());
+			}
+			else if (armPose == 2 && armPoseTimer >= ArmHoldTicks) {
+				armPose = 3;
+				armPoseTimer = 0;
+			}
+			else if (armPose == 3 && armPoseTimer >= ArmLowerTicks) {
+				armPose = 0;
+			}
+		}
+
+		private void SpawnRealityTear() {
+			if (Main.netMode == NetmodeID.MultiplayerClient)
+				return;
+
+			int damage = System.Math.Max(1, NPC.damage * ClassicTearDamage / ClassicContactDamage);
+			CombatUtilities.SpawnServerProjectile(
+				NPC.GetSource_FromAI(),
+				HandWorld(),
+				Vector2.Zero,
+				ModContent.ProjectileType<LuminousAnomalyRealityTear>(),
+				damage,
+				0f,
+				NPC.whoAmI,
+				Main.rand.Next(1, 100000));
+		}
+
+		private bool TearAlreadyActive() {
+			int type = ModContent.ProjectileType<LuminousAnomalyRealityTear>();
+			for (int i = 0; i < Main.maxProjectiles; i++) {
+				Projectile projectile = Main.projectile[i];
+				if (projectile.active && projectile.type == type && (int)projectile.ai[0] == NPC.whoAmI)
+					return true;
+			}
+
+			return false;
+		}
+
+		private float ArmRaiseAmount() {
+			float amount = 0f;
+			if (armPose == 1)
+				amount = armPoseTimer / (float)ArmRaiseTicks;
+			else if (armPose == 2)
+				amount = 1f;
+			else if (armPose == 3)
+				amount = 1f - armPoseTimer / (float)ArmLowerTicks;
+
+			amount = MathHelper.Clamp(amount, 0f, 1f);
+			return amount * amount * (3f - 2f * amount);
+		}
+
+		private static readonly Vector2[] RaiseHands = {
+			new(83f, 96f),
+			new(79f, 62f),
+			new(76f, 36f),
+			new(74f, 14f)
+		};
+
+		private int RaiseStage() => (int)MathHelper.Clamp((float)System.Math.Round(ArmRaiseAmount() * 3f), 0f, 3f);
+
+		private Vector2 HandWorld() {
+			Vector2 hand = RaiseHands[RaiseStage()];
+			Vector2 offset = hand - new Vector2(PoseFrameWidth / 2f, PoseFrameHeight - 2f);
+			if (NPC.spriteDirection > 0)
+				offset.X = -offset.X;
+
+			return NPC.Bottom + new Vector2(0f, NPC.gfxOffY) + offset * NPC.scale;
+		}
+
+		private bool DrawRaisedArm(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor, Vector2 jitter) {
+			raiseSheet ??= ModContent.Request<Texture2D>("Primordium/Content/NPCs/LuminousAnomalyRaise");
+			if (!raiseSheet.IsLoaded)
+				return false;
+
+			Texture2D texture = raiseSheet.Value;
+			int walk = NPC.frame.Y / PoseFrameHeight;
+			if (walk < 0 || walk > 3)
+				walk = 0;
+
+			int stage = RaiseStage();
+			Rectangle source = new Rectangle(0, (stage * WalkFrameCount + walk) * PoseFrameHeight, PoseFrameWidth, PoseFrameHeight);
+			if (source.Bottom > texture.Height)
+				return false;
+
+			Vector2 bottom = NPC.Bottom - screenPos + new Vector2(0f, NPC.gfxOffY) + jitter;
+			Vector2 origin = new Vector2(PoseFrameWidth / 2f, PoseFrameHeight - 2f);
+			SpriteEffects effects = NPC.spriteDirection > 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+			spriteBatch.Draw(texture, bottom, source, NPC.GetAlpha(drawColor), 0f, origin, NPC.scale, effects, 0f);
+			return true;
+		}
+
+		private void DrawTearOrb(SpriteBatch spriteBatch, Vector2 jitter) {
+			float raise = ArmRaiseAmount();
+			if (raise <= 0.02f)
+				return;
+
+			Vector2 hand = HandWorld() - Main.screenPosition + jitter;
+			float pulse = 0.85f + 0.15f * (float)System.Math.Sin(Main.GameUpdateCount * 0.35f);
+			spriteBatch.End();
+			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
+			LuminousAnomalyLaser.DrawEllipse(hand, 11f * pulse, 11f * pulse, new Color(150, 60, 255) * (raise * 0.55f));
+			LuminousAnomalyLaser.DrawEllipse(hand, 5.5f, 5.5f, new Color(230, 180, 255) * raise);
+			spriteBatch.End();
+			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
 		}
 
 		private float LifeRatio => NPC.life / (float)System.Math.Max(1, NPC.lifeMax);

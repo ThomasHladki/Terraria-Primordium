@@ -242,6 +242,7 @@ Projectiles: {
 	RiftConduitOrb.DisplayName: Rift Orb
 	RiftConduitDistortion.DisplayName: Rift Distortion
 	LuminousAnomalyLaser.DisplayName: Luminous Beam
+	LuminousAnomalyRealityTear.DisplayName: Reality Tear
 	LuminousAnomalyRiftFlash.DisplayName: Rift Flash
 	LuminousAnomalyBlinkFlash.DisplayName: Blink Flash
 }
