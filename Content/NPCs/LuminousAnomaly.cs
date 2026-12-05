@@ -70,6 +70,7 @@ namespace Primordium.Content.NPCs
 		private float laserSign;
 		private bool laserLocked;
 		private bool laserQueued;
+		private float hoverPhase;
 		private int tearCycle = -1;
 		private int armPose;
 		private int armPoseTimer;
@@ -330,7 +331,6 @@ namespace Primordium.Content.NPCs
 			if (laserQueued && armPose == 0) {
 				laserQueued = false;
 				laserLocked = false;
-				NPC.velocity = Vector2.Zero;
 				activeLaserWindup = LaserTelegraphTicks();
 				activeBeamHold = BeamPauseTicks();
 				if (Main.netMode != NetmodeID.MultiplayerClient)
@@ -339,30 +339,10 @@ namespace Primordium.Content.NPCs
 				return;
 			}
 
-			float angle = NPC.ai[2] * 0.025f;
-			float speed = MathHelper.Lerp(3.4f, 6.2f, Unstable);
-			float distance = Vector2.Distance(player.Center, NPC.Center);
-			Vector2 hover = player.Center;
-			if (distance < 460f) {
-				float radiusX = MathHelper.Lerp(150f, 240f, Unstable);
-				float radiusY = MathHelper.Lerp(70f, 150f, Unstable);
-				hover += new Vector2((float)System.Math.Cos(angle) * radiusX, -20f + (float)System.Math.Sin(angle * 0.8f) * radiusY);
-				speed = MathHelper.Lerp(2.6f, 4.8f, Unstable);
-			}
-
-			speed *= EnrageSpeedMultiplier;
 			if (armPose == 1)
-				speed *= 0.35f;
-
-			Vector2 toHover = hover - NPC.Center;
-			Vector2 desired = toHover.LengthSquared() < 144f ? Vector2.Zero : Vector2.Normalize(toHover) * speed;
-			float steer = armPose == 1 ? 0.16f : 0.045f;
-			float slack = armPose == 1 ? 0.35f : 1.4f;
-			NPC.velocity = Vector2.Lerp(NPC.velocity, desired, steer);
-			if (NPC.velocity.LengthSquared() > (speed + slack) * (speed + slack))
-				NPC.velocity = Vector2.Normalize(NPC.velocity) * (speed + slack);
-			if (System.Math.Abs(NPC.velocity.X) > 0.15f)
-				NPC.direction = NPC.velocity.X > 0f ? 1 : -1;
+				ApplyHover(player, 0.35f, 0.16f, 0.35f);
+			else
+				ApplyHover(player, 1f, 0.045f, 1.4f);
 			if (Main.netMode != NetmodeID.MultiplayerClient && NPC.ai[2] % 60f == 0f)
 				NPC.netUpdate = true;
 
@@ -432,11 +412,34 @@ namespace Primordium.Content.NPCs
 			beamLoopSlot = SlotId.Invalid;
 		}
 
+		private void ApplyHover(Player player, float speedScale, float steer, float slack) {
+			float angle = (NPC.ai[2] + hoverPhase) * 0.025f;
+			float speed = MathHelper.Lerp(3.4f, 6.2f, Unstable);
+			float distance = Vector2.Distance(player.Center, NPC.Center);
+			Vector2 hover = player.Center;
+			if (distance < 460f) {
+				float radiusX = MathHelper.Lerp(150f, 240f, Unstable);
+				float radiusY = MathHelper.Lerp(70f, 150f, Unstable);
+				hover += new Vector2((float)System.Math.Cos(angle) * radiusX, -20f + (float)System.Math.Sin(angle * 0.8f) * radiusY);
+				speed = MathHelper.Lerp(2.6f, 4.8f, Unstable);
+			}
+
+			speed *= EnrageSpeedMultiplier * speedScale;
+			Vector2 toHover = hover - NPC.Center;
+			Vector2 desired = toHover.LengthSquared() < 144f ? Vector2.Zero : Vector2.Normalize(toHover) * speed;
+			NPC.velocity = Vector2.Lerp(NPC.velocity, desired, steer);
+			if (NPC.velocity.LengthSquared() > (speed + slack) * (speed + slack))
+				NPC.velocity = Vector2.Normalize(NPC.velocity) * (speed + slack);
+			if (System.Math.Abs(NPC.velocity.X) > 0.15f)
+				NPC.direction = NPC.velocity.X > 0f ? 1 : -1;
+		}
+
 		private void AdvanceLaser(Player player) {
 			NPC.alpha = 0;
 			NPC.dontTakeDamage = false;
 			NPC.damage = contactDamage;
-			NPC.velocity = Vector2.Zero;
+			hoverPhase += 1f;
+			ApplyHover(player, 0.5f, 0.045f, 1.4f);
 			NPC.direction = player.Center.X >= NPC.Center.X ? 1 : -1;
 			NPC.spriteDirection = NPC.direction;
 
@@ -726,17 +729,17 @@ namespace Primordium.Content.NPCs
 
 		private static readonly Vector2[] RaiseHands = {
 			new(132.5f, 89f),
-			new(143.3f, 84.1f),
-			new(147.3f, 80.3f),
-			new(150.3f, 75.9f),
-			new(152.4f, 71f),
-			new(153.3f, 65.9f),
-			new(153.2f, 61f),
-			new(152.1f, 56.3f),
-			new(150.1f, 52.2f),
-			new(147.4f, 48.8f),
-			new(144.3f, 46.2f),
-			new(140.8f, 44.5f)
+			new(139.8f, 86.5f),
+			new(146.4f, 82.5f),
+			new(151.9f, 77f),
+			new(156f, 70.5f),
+			new(158.5f, 63.2f),
+			new(159.2f, 55.5f),
+			new(158.2f, 47.9f),
+			new(155.5f, 40.6f),
+			new(151.2f, 34.2f),
+			new(145.6f, 28.9f),
+			new(138.9f, 25.1f)
 		};
 
 		private int RaiseStage() => (int)MathHelper.Clamp((float)System.Math.Round(ArmRaiseAmount() * (RaiseStageCount - 1)), 0f, RaiseStageCount - 1);
