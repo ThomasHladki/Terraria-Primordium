@@ -50,7 +50,8 @@ namespace Primordium.Content.NPCs
 		private const int ArmRaiseTicks = 120;
 		private const int ArmHoldTicks = 120;
 		private const int ArmLowerTicks = 90;
-		private const int PoseFrameWidth = 90;
+		private const int PoseFrameWidth = 202;
+		private const int RaiseStageCount = 12;
 		private const int PoseFrameHeight = 123;
 
 		// Classic numbers. Expert and Master scale life through balance, and the bolt uses the same ratio as contact damage.
@@ -68,6 +69,7 @@ namespace Primordium.Content.NPCs
 		private float laserAim;
 		private float laserSign;
 		private bool laserLocked;
+		private bool laserQueued;
 		private int tearCycle = -1;
 		private int armPose;
 		private int armPoseTimer;
@@ -321,7 +323,12 @@ namespace Primordium.Content.NPCs
 			NPC.damage = contactDamage;
 
 			NPC.ai[2] += 1f;
-			if (NPC.ai[2] >= LaserInterval && (int)NPC.ai[2] % LaserInterval == 0) {
+			if (NPC.ai[2] >= LaserInterval && (int)NPC.ai[2] % LaserInterval == 0)
+				laserQueued = true;
+
+			// The raise, the hold, and the lower have to finish. A due laser waits until the arm is down.
+			if (laserQueued && armPose == 0) {
+				laserQueued = false;
 				laserLocked = false;
 				NPC.velocity = Vector2.Zero;
 				activeLaserWindup = LaserTelegraphTicks();
@@ -361,6 +368,10 @@ namespace Primordium.Content.NPCs
 
 			TryShoot(player);
 			AdvanceRealityTear();
+
+			// Teleporting waits out the arm animation instead of cutting it off.
+			if (armPose != 0)
+				return;
 
 			NPC.ai[1]++;
 			if (NPC.ai[1] < BlinkInterval())
@@ -714,13 +725,21 @@ namespace Primordium.Content.NPCs
 		}
 
 		private static readonly Vector2[] RaiseHands = {
-			new(83f, 96f),
-			new(79f, 62f),
-			new(76f, 36f),
-			new(74f, 14f)
+			new(132.5f, 89f),
+			new(143.3f, 84.1f),
+			new(147.3f, 80.3f),
+			new(150.3f, 75.9f),
+			new(152.4f, 71f),
+			new(153.3f, 65.9f),
+			new(153.2f, 61f),
+			new(152.1f, 56.3f),
+			new(150.1f, 52.2f),
+			new(147.4f, 48.8f),
+			new(144.3f, 46.2f),
+			new(140.8f, 44.5f)
 		};
 
-		private int RaiseStage() => (int)MathHelper.Clamp((float)System.Math.Round(ArmRaiseAmount() * 3f), 0f, 3f);
+		private int RaiseStage() => (int)MathHelper.Clamp((float)System.Math.Round(ArmRaiseAmount() * (RaiseStageCount - 1)), 0f, RaiseStageCount - 1);
 
 		private Vector2 HandWorld() {
 			Vector2 hand = RaiseHands[RaiseStage()];
@@ -760,10 +779,11 @@ namespace Primordium.Content.NPCs
 
 			Vector2 hand = HandWorld() - Main.screenPosition + jitter;
 			float pulse = 0.85f + 0.15f * (float)System.Math.Sin(Main.GameUpdateCount * 0.35f);
+			float radius = 8f * NPC.scale * pulse;
 			spriteBatch.End();
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
-			LuminousAnomalyLaser.DrawEllipse(hand, 11f * pulse, 11f * pulse, new Color(150, 60, 255) * (raise * 0.55f));
-			LuminousAnomalyLaser.DrawEllipse(hand, 5.5f, 5.5f, new Color(230, 180, 255) * raise);
+			LuminousAnomalyLaser.DrawEllipse(hand, radius, radius, new Color(150, 60, 255) * (raise * 0.55f));
+			LuminousAnomalyLaser.DrawEllipse(hand, radius * 0.48f, radius * 0.48f, new Color(230, 180, 255) * raise);
 			spriteBatch.End();
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
 		}
